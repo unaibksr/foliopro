@@ -1,0 +1,902 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+ * FolioPro Design Tokens — Editorial Light & AMOLED Dark
+ * ============================================================================ */
+:root {
+  --bg-canvas: #f5f3ee;
+  --bg-secondary: rgba(255, 255, 255, 0.56);
+  --bg-elevated: rgba(255, 255, 255, 0.78);
+  --bg-hover: rgba(22, 21, 19, 0.055);
+  --text-heading: #141312;
+  --text-primary: #2a2825;
+  --text-muted: #6e6a63;
+  --accent: #b8701d;
+  --accent-strong: #91520c;
+  --accent-soft: rgba(184, 112, 29, 0.13);
+  --border-subtle: rgba(22, 21, 19, 0.085);
+  --border-strong: rgba(22, 21, 19, 0.14);
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-bg-soft: rgba(255, 255, 255, 0.44);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-edge: rgba(22, 21, 19, 0.08);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 0.5px rgba(255, 255, 255, 0.5);
+  --shadow-glass: 0 10px 34px -10px rgba(22, 21, 19, 0.12), 0 2px 8px rgba(22, 21, 19, 0.04);
+  --shadow-elevated: 0 22px 54px -14px rgba(22, 21, 19, 0.2), 0 4px 14px rgba(22, 21, 19, 0.06);
+
+  --font-serif: "Newsreader", "Lora", Georgia, serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-rtl: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "Noto Naskh Arabic", serif;
+
+  /* Study Highlight Theme tokens (opt-in) */
+  --prose-h1: #be123c;
+  --prose-h2: #1d4ed8;
+  --prose-h3: #047857;
+  --prose-bold: #b45309;
+  --prose-italic: #7e22ce;
+  --prose-quote-bg: rgba(180, 110, 30, 0.08);
+  --prose-quote-border: #d97706;
+}
+
+.dark {
+  --bg-canvas: #000000;
+  --bg-secondary: rgba(18, 18, 22, 0.62);
+  --bg-elevated: rgba(24, 24, 30, 0.78);
+  --bg-hover: rgba(255, 255, 255, 0.075);
+  --text-heading: #f5f5f7;
+  --text-primary: #d8d8de;
+  --text-muted: #868694;
+  --accent: #dfa038;
+  --accent-strong: #f4bd5a;
+  --accent-soft: rgba(223, 160, 56, 0.17);
+  --border-subtle: rgba(255, 255, 255, 0.095);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --glass-bg: rgba(16, 16, 21, 0.64);
+  --glass-bg-strong: rgba(22, 22, 29, 0.82);
+  --glass-bg-soft: rgba(14, 14, 19, 0.48);
+  --glass-border: rgba(255, 255, 255, 0.13);
+  --glass-edge: rgba(255, 255, 255, 0.09);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.15), inset 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+  --shadow-glass: 0 14px 40px -12px rgba(0, 0, 0, 0.85), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-elevated: 0 28px 70px -14px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.12);
+
+  --prose-h1: #fb7185;
+  --prose-h2: #60a5fa;
+  --prose-h3: #34d399;
+  --prose-bold: #fbbf24;
+  --prose-italic: #c084fc;
+  --prose-quote-bg: rgba(217, 149, 40, 0.1);
+  --prose-quote-border: #d99528;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+/* Crisp Windows 11 Fluent keyboard focus rings */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Windows 11 Accessibility: respect Transparency Effects & Reduced Motion settings */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel,
+  .glass-surface,
+  .glass-popover,
+  .glass-pill {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: #ffffff !important;
+  }
+  .dark .glass-panel,
+  .dark .glass-surface,
+  .dark .glass-popover,
+  .dark .glass-pill {
+    background: #141419 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-ui {
+  font-family: var(--font-sans);
+}
+
+.font-code {
+  font-family: var(--font-mono);
+}
+
+.font-rtl {
+  font-family: var(--font-rtl);
+}
+
+/* Safe-area helpers for mobile PWA & Windows Desktop Window Controls Overlay */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@media (min-width: 768px) {
+  .wco-safe-shell {
+    padding-top: max(0.625rem, env(titlebar-area-height, 0px));
+  }
+}
+
+/* ============================================================================
+ * Apple Liquid Glass / macOS Vibrancy Surfaces
+ * ============================================================================ */
+.folio-glass-backdrop {
+  position: relative;
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(46rem 34rem at 6% 4%, rgba(238, 196, 134, 0.28), transparent 62%),
+    radial-gradient(42rem 36rem at 94% 12%, rgba(164, 196, 236, 0.24), transparent 60%),
+    radial-gradient(38rem 32rem at 68% 96%, rgba(232, 188, 168, 0.2), transparent 60%);
+}
+
+.dark .folio-glass-backdrop {
+  background-color: #000000;
+  background-image:
+    radial-gradient(44rem 34rem at 8% 6%, rgba(217, 149, 40, 0.13), transparent 62%),
+    radial-gradient(46rem 38rem at 92% 14%, rgba(74, 114, 196, 0.13), transparent 60%),
+    radial-gradient(40rem 32rem at 60% 96%, rgba(128, 78, 178, 0.1), transparent 60%);
+}
+
+.glass-panel {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-specular), var(--shadow-glass);
+}
+
+.glass-surface {
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  backdrop-filter: blur(24px) saturate(175%);
+  box-shadow: var(--glass-specular);
+}
+
+.glass-popover {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  backdrop-filter: blur(36px) saturate(200%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-specular), var(--shadow-elevated);
+}
+
+.glass-pill {
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease, box-shadow 160ms ease;
+}
+
+.dark .glass-pill {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.glass-pill:hover {
+  background: var(--glass-bg);
+  border-color: var(--border-strong);
+}
+
+.glass-pill:active {
+  transform: scale(0.975);
+}
+
+.glass-card-active {
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 6px 20px -8px rgba(22, 21, 19, 0.14);
+}
+
+.dark .glass-card-active {
+  background: rgba(255, 255, 255, 0.085);
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 8px 24px -10px rgba(0, 0, 0, 0.8);
+}
+
+.glass-btn-accent {
+  background: linear-gradient(180deg, #cf8226 0%, #b46918 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 4px 14px -4px rgba(180, 105, 24, 0.45);
+  transition: filter 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+}
+
+.dark .glass-btn-accent {
+  background: linear-gradient(180deg, #e7a941 0%, #cc881f 100%);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 4px 18px -4px rgba(223, 160, 56, 0.42);
+}
+
+.glass-btn-accent:hover {
+  filter: brightness(1.06);
+}
+
+.glass-btn-accent:active {
+  transform: scale(0.97);
+}
+
+/* Sleek Windows 11 Fluent / macOS thin subtle scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*:hover {
+  scrollbar-color: var(--border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+}
+*:hover::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+}
+
+/* ============================================================================
+ * TipTap / ProseMirror Calm Editorial Prose (Default)
+ * ============================================================================ */
+.folio-editor .ProseMirror {
+  outline: none;
+  font-family: var(--font-serif);
+  font-size: 1.075rem;
+  line-height: 1.78;
+  color: var(--text-primary);
+  min-height: 55vh;
+  padding-bottom: 6rem;
+  word-wrap: break-word;
+}
+
+.folio-editor.font-mode-sans .ProseMirror {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.72;
+}
+
+.folio-editor.font-mode-mono .ProseMirror {
+  font-family: var(--font-mono);
+  font-size: 0.94rem;
+  line-height: 1.68;
+}
+
+.folio-editor.font-mode-urdu .ProseMirror {
+  font-family: var(--font-rtl);
+  font-size: 1.18rem;
+  line-height: 2.35;
+}
+
+.folio-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--text-muted);
+  opacity: 0.65;
+  pointer-events: none;
+  height: 0;
+  font-style: italic;
+}
+
+.folio-editor .ProseMirror h1 {
+  font-family: var(--font-serif);
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-heading);
+  margin: 1.6rem 0 0.75rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.folio-editor .ProseMirror h2 {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--text-heading);
+  margin: 1.4rem 0 0.55rem;
+}
+
+.folio-editor .ProseMirror h3 {
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--text-heading);
+  margin: 1.15rem 0 0.45rem;
+}
+
+.folio-editor .ProseMirror p {
+  margin: 0.6rem 0;
+}
+
+.folio-editor .ProseMirror strong {
+  font-weight: 650;
+  color: var(--text-heading);
+}
+
+.folio-editor .ProseMirror em {
+  font-style: italic;
+}
+
+.folio-editor .ProseMirror a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent-soft);
+}
+
+.folio-editor .ProseMirror blockquote {
+  border-left: 3px solid var(--accent);
+  padding: 0.35rem 0 0.35rem 1rem;
+  margin: 1rem 0;
+  color: var(--text-primary);
+  background: transparent;
+  font-style: italic;
+}
+
+.folio-editor .ProseMirror ul {
+  list-style-type: disc;
+  padding-left: 1.45rem;
+  margin: 0.6rem 0;
+}
+
+.folio-editor .ProseMirror ol {
+  list-style-type: decimal;
+  padding-left: 1.45rem;
+  margin: 0.6rem 0;
+}
+
+.folio-editor .ProseMirror li {
+  margin: 0.25rem 0;
+}
+
+.folio-editor .ProseMirror hr {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 1.6rem 0;
+}
+
+.folio-editor .ProseMirror code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.3rem;
+}
+
+.folio-editor .ProseMirror pre {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.6rem;
+  padding: 0.9rem 1.05rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.folio-editor .ProseMirror pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* Tables */
+.folio-editor .ProseMirror table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1rem 0;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-subtle);
+}
+
+.folio-editor .ProseMirror th,
+.folio-editor .ProseMirror td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.5rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.folio-editor .ProseMirror th {
+  background-color: var(--bg-secondary);
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+/* ============================================================================
+ * Opt-in Study Highlight Theme (Semantic Color-Coded Prose)
+ * ============================================================================ */
+.study-highlight-theme .ProseMirror h1 {
+  color: var(--prose-h1);
+}
+.study-highlight-theme .ProseMirror h2 {
+  color: var(--prose-h2);
+}
+.study-highlight-theme .ProseMirror h3 {
+  color: var(--prose-h3);
+}
+.study-highlight-theme .ProseMirror strong {
+  color: var(--prose-bold);
+}
+.study-highlight-theme .ProseMirror em {
+  color: var(--prose-italic);
+}
+.study-highlight-theme .ProseMirror blockquote {
+  border-left-color: var(--prose-quote-border);
+  background-color: var(--prose-quote-bg);
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.55rem 0.95rem 0.55rem 1.05rem;
+}
+
+/* ============================================================================
+ * RTL Typography & Mixed-Script LTR Isolation
+ * ============================================================================ */
+.folio-editor .ProseMirror .folio-rtl,
+.folio-rtl {
+  direction: rtl;
+  text-align: right;
+  font-family: var(--font-rtl);
+  font-size: 1.15em;
+  line-height: 2.35;
+}
+
+.folio-editor .ProseMirror .folio-ltr,
+.folio-ltr {
+  direction: ltr;
+  text-align: left;
+}
+
+.folio-rtl .katex,
+.folio-rtl .katex-display,
+.folio-rtl code,
+.folio-rtl pre,
+.folio-rtl .folio-math-inline,
+.folio-rtl .folio-math-block {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: var(--font-mono);
+}
+
+.folio-rtl .katex {
+  font-family: KaTeX_Main, "Times New Roman", serif;
+}
+
+/* ============================================================================
+ * SmartDecorations (Colon pills, colon-ending headers, inline quotes)
+ * ============================================================================ */
+.folio-colon-label {
+  font-family: var(--font-sans);
+  font-size: 0.78em;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  padding: 0.08rem 0.42rem;
+  border-radius: 0.35rem;
+  margin-inline-end: 0.25rem;
+}
+
+.folio-colon-heading {
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.folio-inline-quote {
+  background: var(--accent-soft);
+  border-radius: 0.25rem;
+  padding: 0.02rem 0.22rem;
+}
+
+/* ============================================================================
+ * Cloze / Active Recall Spans
+ * ============================================================================ */
+.folio-cloze {
+  background: var(--accent-soft);
+  border-bottom: 2px dashed var(--accent);
+  border-radius: 0.25rem;
+  padding: 0.04rem 0.3rem;
+  transition: filter 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.study-lock-active .folio-cloze:not([data-revealed="true"]) {
+  cursor: pointer;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-strong);
+  border-bottom: 2px solid var(--accent);
+  color: transparent;
+  text-shadow: 0 0 9px var(--text-primary);
+  user-select: none;
+}
+
+.study-lock-active .folio-cloze:not([data-revealed="true"]):hover {
+  border-color: var(--accent);
+}
+
+.study-lock-active .folio-cloze[data-revealed="true"] {
+  cursor: pointer;
+  background: rgba(16, 185, 129, 0.14);
+  border-bottom: 2px solid #10b981;
+  color: inherit;
+  text-shadow: none;
+}
+
+/* ============================================================================
+ * Wiki-Links
+ * ============================================================================ */
+.folio-wikilink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-family: var(--font-sans);
+  font-size: 0.88em;
+  font-weight: 500;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-radius: 0.35rem;
+  padding: 0.05rem 0.42rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 140ms ease;
+}
+.folio-wikilink:hover {
+  background: rgba(180, 110, 30, 0.26);
+}
+
+/* ============================================================================
+ * Math Nodes
+ * ============================================================================ */
+.folio-math-inline {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.04rem 0.25rem;
+  border-radius: 0.3rem;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.folio-math-inline:hover {
+  background: var(--accent-soft);
+}
+.folio-math-block {
+  display: block;
+  text-align: center;
+  padding: 0.85rem 1rem;
+  margin: 0.9rem 0;
+  border-radius: 0.55rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  overflow-x: auto;
+  cursor: pointer;
+}
+.folio-math-block:hover {
+  border-color: var(--accent);
+}
+
+/* Syntax highlighting tokens (light & dark tuned) */
+.hljs-comment,
+.hljs-quote {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal {
+  color: #b45309;
+  font-weight: 500;
+}
+.dark .hljs-keyword,
+.dark .hljs-selector-tag,
+.dark .hljs-literal {
+  color: #f59e0b;
+}
+.hljs-string,
+.hljs-title,
+.hljs-section,
+.hljs-attribute {
+  color: #047857;
+}
+.dark .hljs-string,
+.dark .hljs-title,
+.dark .hljs-section,
+.dark .hljs-attribute {
+  color: #34d399;
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-type {
+  color: #1d4ed8;
+}
+.dark .hljs-number,
+.dark .hljs-symbol,
+.dark .hljs-bullet,
+.dark .hljs-type {
+  color: #60a5fa;
+}
+.hljs-built_in,
+.hljs-function,
+.hljs-title.function_ {
+  color: #7e22ce;
+}
+.dark .hljs-built_in,
+.dark .hljs-function,
+.dark .hljs-title.function_ {
+  color: #c084fc;
+}
+
+/* ============================================================================
+ * AI Study Assistant Rendered Markdown Prose
+ * ============================================================================ */
+.folio-ai-prose {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+
+.folio-ai-prose > :first-child {
+  margin-top: 0;
+}
+
+.folio-ai-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.folio-ai-prose h1,
+.folio-ai-prose h2,
+.folio-ai-prose h3,
+.folio-ai-prose h4 {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  color: var(--text-heading);
+  margin: 0.85rem 0 0.35rem;
+  line-height: 1.3;
+}
+
+.folio-ai-prose h1 {
+  font-size: 1.1rem;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 0.2rem;
+}
+
+.folio-ai-prose h2 {
+  font-size: 0.98rem;
+}
+
+.folio-ai-prose h3,
+.folio-ai-prose h4 {
+  font-size: 0.88rem;
+}
+
+.folio-ai-prose p {
+  margin: 0.45rem 0;
+}
+
+.folio-ai-prose strong {
+  font-weight: 650;
+  color: var(--text-heading);
+}
+
+.folio-ai-prose em {
+  font-style: italic;
+}
+
+.folio-ai-prose ul {
+  list-style-type: disc;
+  padding-inline-start: 1.25rem;
+  margin: 0.45rem 0;
+}
+
+.folio-ai-prose ol {
+  list-style-type: decimal;
+  padding-inline-start: 1.25rem;
+  margin: 0.45rem 0;
+}
+
+.folio-ai-prose li {
+  margin: 0.2rem 0;
+}
+
+.folio-ai-prose li > p {
+  margin: 0.15rem 0;
+}
+
+.folio-ai-prose blockquote {
+  border-inline-start: 3px solid var(--accent);
+  padding: 0.25rem 0.7rem;
+  margin: 0.55rem 0;
+  background: var(--accent-soft);
+  border-radius: 0.35rem;
+  font-style: italic;
+}
+
+.folio-ai-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  padding: 0.06rem 0.3rem;
+  border-radius: 0.28rem;
+}
+
+.folio-ai-prose pre {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.55;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  overflow-x: auto;
+  margin: 0.55rem 0;
+}
+
+.folio-ai-prose pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.folio-ai-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.6rem 0;
+  font-size: 0.76rem;
+  display: block;
+  overflow-x: auto;
+}
+
+.folio-ai-prose th,
+.folio-ai-prose td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.35rem 0.55rem;
+  text-align: left;
+}
+
+.folio-ai-prose th {
+  background: var(--bg-secondary);
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.folio-ai-prose hr {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 0.75rem 0;
+}
+
+.folio-ai-prose a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.folio-ai-prose .katex-display {
+  overflow-x: auto;
+  padding: 0.35rem 0;
+  margin: 0.45rem 0;
+}
+
+/* ============================================================================
+ * Print / Save as PDF Stylesheet
+ * ============================================================================ */
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .folio-glass-backdrop,
+  .glass-panel,
+  .glass-surface,
+  .glass-popover {
+    background: #ffffff !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .folio-print-container {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .folio-editor .ProseMirror {
+    color: #111111 !important;
+    min-height: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .folio-editor .ProseMirror h1,
+  .folio-editor .ProseMirror h2,
+  .folio-editor .ProseMirror h3 {
+    color: #000000 !important;
+    break-after: avoid;
+  }
+
+  .folio-editor .ProseMirror pre,
+  .folio-editor .ProseMirror blockquote,
+  .folio-editor .ProseMirror table {
+    break-inside: avoid;
+  }
+
+  .study-lock-active .folio-cloze:not([data-revealed="true"]) {
+    color: #111111 !important;
+    text-shadow: none !important;
+    border-bottom: 1px dashed #666 !important;
+  }
+}

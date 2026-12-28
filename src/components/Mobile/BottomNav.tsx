@@ -1,0 +1,68 @@
+import { FileText, Folder, Plus, Search } from 'lucide-react';
+
+export type MobileTab = 'notes' | 'folders';
+
+interface BottomNavProps {
+  activeTab: MobileTab;
+  onSelectTab: (tab: MobileTab) => void;
+  onNewNote: () => void;
+  onOpenSearch: () => void;
+}
+
+export function BottomNav({
+  activeTab,
+  onSelectTab,
+  onNewNote,
+  onOpenSearch,
+}: BottomNavProps) {
+  return (
+    <nav
+      className="no-print fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-full glass-popover px-2 py-2 md:hidden"
+      aria-label="Mobile navigation"
+    >
+      <button
+        type="button"
+        onClick={() => onSelectTab('notes')}
+        className={`flex flex-col items-center gap-0.5 rounded-full px-4 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+          activeTab === 'notes'
+            ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+            : 'text-[var(--text-muted)]'
+        }`}
+      >
+        <FileText className="h-4.5 w-4.5" />
+        <span>Notes</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onSelectTab('folders')}
+        className={`flex flex-col items-center gap-0.5 rounded-full px-4 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+          activeTab === 'folders'
+            ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+            : 'text-[var(--text-muted)]'
+        }`}
+      >
+        <Folder className="h-4.5 w-4.5" />
+        <span>Folders</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onNewNote}
+        className="glass-btn-accent flex h-11 w-11 items-center justify-center rounded-full cursor-pointer"
+        aria-label="New Note"
+      >
+        <Plus className="h-5 w-5" />
+      </button>
+
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        className="flex flex-col items-center gap-0.5 rounded-full px-4 py-1 text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
+      >
+        <Search className="h-4.5 w-4.5" />
+        <span>Search</span>
+      </button>
+    </nav>
+  );
+}
