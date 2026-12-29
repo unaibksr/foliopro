@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { StudentProfile } from '../../hooks/useUserRole';
 import type { NoteMeta, SyncStatus, ThemeMode } from '../../types/note';
+import { getStudentTheme } from '../../utils/studentThemes';
 import { getSubjectColor } from '../../utils/subjects';
 import { NoteCard } from './NoteCard';
 
@@ -143,10 +144,11 @@ export function Sidebar({
         ? 'No Subject'
         : 'Archive (7d)';
 
-  const selectedStudentLabel =
-    selectedStudentId
-      ? students.find((s) => s.id === selectedStudentId)?.name ?? null
-      : null;
+  const selectedStudent = selectedStudentId
+    ? students.find((s) => s.id === selectedStudentId) ?? null
+    : null;
+  const selectedStudentLabel = selectedStudent?.name ?? null;
+  const selectedStudentTheme = getStudentTheme(selectedStudent);
 
   const hasActiveFilter = Boolean(
     activeFilterLabel || selectedSubject || selectedStudentLabel,
@@ -211,8 +213,20 @@ export function Sidebar({
               </span>
             )}
             {selectedStudentLabel && (
-              <span className="inline-flex max-w-[140px] items-center gap-1 truncate rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-medium text-[var(--accent-strong)]">
-                <Users className="h-3 w-3 shrink-0" />
+              <span
+                className={`inline-flex max-w-[140px] items-center gap-1 truncate rounded-full px-2.5 py-0.5 font-medium ${
+                  selectedStudentTheme
+                    ? selectedStudentTheme.badgeClass
+                    : 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                }`}
+              >
+                {selectedStudentTheme ? (
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${selectedStudentTheme.dotClass}`}
+                  />
+                ) : (
+                  <Users className="h-3 w-3 shrink-0" />
+                )}
                 <span className="truncate">For: {selectedStudentLabel}</span>
               </span>
             )}
@@ -477,6 +491,7 @@ export function Sidebar({
                   <div className="flex flex-wrap gap-1.5 px-1">
                     {students.map((stu) => {
                       const active = selectedStudentId === stu.id;
+                      const theme = getStudentTheme(stu);
                       return (
                         <button
                           key={stu.id}
@@ -487,11 +502,21 @@ export function Sidebar({
                           }}
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${
                             active
-                              ? 'bg-[var(--accent)] text-white'
-                              : 'glass-pill text-[var(--text-primary)]'
+                              ? theme
+                                ? theme.pillActiveClass
+                                : 'bg-[var(--accent)] text-white'
+                              : theme
+                                ? theme.pillClass
+                                : 'glass-pill text-[var(--text-primary)]'
                           }`}
                         >
-                          <Users className="h-2.5 w-2.5" />
+                          {theme && !active ? (
+                            <span
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${theme.dotClass}`}
+                            />
+                          ) : (
+                            <Users className="h-2.5 w-2.5" />
+                          )}
                           <span className="max-w-[100px] truncate">{stu.name}</span>
                         </button>
                       );

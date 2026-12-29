@@ -33,6 +33,7 @@ import {
   setSessionOpenRouterKey,
 } from '../../services/aiService';
 import type { StudentProfile, UserRole } from '../../hooks/useUserRole';
+import { getStudentTheme } from '../../utils/studentThemes';
 
 interface VaultBackupModalProps {
   open: boolean;
@@ -292,6 +293,7 @@ export function VaultBackupModal({
 
               {students.map((student) => {
                 const isActive = !isTeacher && activeStudent?.id === student.id;
+                const theme = getStudentTheme(student);
                 return (
                   <button
                     key={student.id}
@@ -303,11 +305,21 @@ export function VaultBackupModal({
                     }}
                     className={`inline-flex max-w-[160px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
                       isActive
-                        ? 'bg-[var(--accent)] text-white shadow-xs'
-                        : 'border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent-strong)]'
+                        ? theme
+                          ? theme.pillActiveClass
+                          : 'bg-[var(--accent)] text-white shadow-xs'
+                        : theme
+                          ? theme.pillClass
+                          : 'border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent-strong)]'
                     }`}
                   >
-                    <GraduationCap className="h-3 w-3 shrink-0" />
+                    {theme && !isActive ? (
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${theme.dotClass}`}
+                      />
+                    ) : (
+                      <GraduationCap className="h-3 w-3 shrink-0" />
+                    )}
                     <span className="truncate">{student.name}</span>
                   </button>
                 );
@@ -407,9 +419,20 @@ export function VaultBackupModal({
                       ) : (
                         <>
                           <div className="flex min-w-0 items-center gap-2">
-                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[10.5px] font-bold text-[var(--accent-strong)]">
-                              {student.name.trim().charAt(0).toUpperCase()}
-                            </span>
+                            {(() => {
+                              const avatarTheme = getStudentTheme(student);
+                              return (
+                                <span
+                                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold ${
+                                    avatarTheme
+                                      ? avatarTheme.avatarClass
+                                      : 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                                  }`}
+                                >
+                                  {student.name.trim().charAt(0).toUpperCase()}
+                                </span>
+                              );
+                            })()}
                             <span className="truncate text-xs font-medium text-[var(--text-heading)]">
                               {student.name}
                             </span>

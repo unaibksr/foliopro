@@ -50,6 +50,7 @@ import {
   isNoteVisibleToStudent,
 } from './utils/assignments';
 import { htmlToMarkdown } from './utils/markdown';
+import { getStudentTheme } from './utils/studentThemes';
 import { formatRelativeTime } from './utils/text';
 import { containsRtlScript } from './utils/urduNormalize';
 
@@ -190,6 +191,39 @@ export function App() {
     }
     return metas;
   }, [metas, isStudent, activeStudent]);
+
+  // Apply active student color theme across the full app background and accents
+  const activeStudentTheme = useMemo(
+    () => (isStudent && activeStudent ? getStudentTheme(activeStudent) : null),
+    [isStudent, activeStudent],
+  );
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (activeStudentTheme) {
+      root.dataset.studentTheme = activeStudentTheme.key;
+      if (meta) {
+        meta.setAttribute(
+          'content',
+          appearance.theme === 'dark'
+            ? activeStudentTheme.metaDark
+            : activeStudentTheme.metaLight,
+        );
+      }
+    } else {
+      delete root.dataset.studentTheme;
+      if (meta) {
+        meta.setAttribute(
+          'content',
+          appearance.theme === 'dark' ? '#000000' : '#FAF8F4',
+        );
+      }
+    }
+    return () => {
+      delete root.dataset.studentTheme;
+    };
+  }, [activeStudentTheme, appearance.theme]);
 
   const visibleNoteIds = useMemo(
     () => new Set(visibleNotes.map((n) => n.id)),

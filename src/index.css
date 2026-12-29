@@ -259,6 +259,171 @@ body,
   transform: scale(0.97);
 }
 
+/* ============================================================================
+ * Student Color Themes (Red, Purple, Orange) — Light & Dark Modes
+ * ============================================================================ */
+:root[data-student-theme="red"] {
+  --bg-canvas: #fef2f2;
+  --bg-secondary: rgba(255, 241, 242, 0.7);
+  --bg-elevated: rgba(255, 245, 245, 0.86);
+  --accent: #dc2626;
+  --accent-strong: #b91c1c;
+  --accent-soft: rgba(220, 38, 38, 0.14);
+  --border-subtle: rgba(185, 28, 28, 0.13);
+  --border-strong: rgba(185, 28, 28, 0.24);
+  --glass-bg: rgba(255, 245, 245, 0.72);
+  --glass-bg-strong: rgba(255, 248, 248, 0.88);
+  --glass-bg-soft: rgba(254, 242, 242, 0.58);
+}
+[data-student-theme="red"] .folio-glass-backdrop {
+  background-color: #fef2f2;
+  background-image:
+    radial-gradient(46rem 34rem at 6% 4%, rgba(239, 68, 68, 0.26), transparent 62%),
+    radial-gradient(42rem 36rem at 94% 12%, rgba(244, 63, 94, 0.22), transparent 60%),
+    radial-gradient(38rem 32rem at 68% 96%, rgba(252, 165, 165, 0.32), transparent 60%);
+}
+[data-student-theme="red"] .glass-btn-accent {
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 4px 14px -4px rgba(220, 38, 38, 0.45);
+}
+
+:root.dark[data-student-theme="red"] {
+  --bg-canvas: #140608;
+  --bg-secondary: rgba(34, 12, 16, 0.68);
+  --bg-elevated: rgba(44, 16, 20, 0.84);
+  --accent: #f87171;
+  --accent-strong: #fca5a5;
+  --accent-soft: rgba(248, 113, 113, 0.2);
+  --border-subtle: rgba(248, 113, 113, 0.16);
+  --border-strong: rgba(248, 113, 113, 0.28);
+  --glass-bg: rgba(32, 11, 15, 0.72);
+  --glass-bg-strong: rgba(42, 15, 20, 0.86);
+  --glass-bg-soft: rgba(26, 9, 13, 0.58);
+}
+.dark[data-student-theme="red"] .folio-glass-backdrop {
+  background-color: #140608;
+  background-image:
+    radial-gradient(44rem 34rem at 8% 6%, rgba(220, 38, 38, 0.22), transparent 62%),
+    radial-gradient(46rem 38rem at 92% 14%, rgba(244, 63, 94, 0.18), transparent 60%),
+    radial-gradient(40rem 32rem at 60% 96%, rgba(153, 27, 27, 0.22), transparent 60%);
+}
+.dark[data-student-theme="red"] .glass-btn-accent {
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 18px -4px rgba(248, 113, 113, 0.42);
+}
+
+:root[data-student-theme="purple"] {
+  --bg-canvas: #f5f3ff;
+  --bg-secondary: rgba(245, 243, 255, 0.7);
+  --bg-elevated: rgba(249, 247, 255, 0.86);
+  --accent: #7c3aed;
+  --accent-strong: #6d28d9;
+  --accent-soft: rgba(124, 58, 237, 0.14);
+  --border-subtle: rgba(109, 40, 217, 0.13);
+  --border-strong: rgba(109, 40, 217, 0.24);
+  --glass-bg: rgba(248, 245, 255, 0.72);
+  --glass-bg-strong: rgba(250, 248, 255, 0.88);
+  --glass-bg-soft: rgba(245, 243, 255, 0.58);
+}
+[data-student-theme="purple"] .folio-glass-backdrop {
+  background-color: #f5f3ff;
+  background-image:
+    radial-gradient(46rem 34rem at 6% 4%, rgba(168, 85, 247, 0.26), transparent 62%),
+    radial-gradient(42rem 36rem at 94% 12%, rgba(124, 58, 237, 0.22), transparent 60%),
+    radial-gradient(38rem 32rem at 68% 96%, rgba(216, 180, 254, 0.32), transparent 60%);
+}
+[data-student-theme="purple"] .glass-btn-accent {
+  background: linear-gradient(180deg, #9333ea 0%, #7c3aed 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 4px 14px -4px rgba(124, 58, 237, 0.45);
+}
+
+:root.dark[data-student-theme="purple"] {
+  --bg-canvas: #0e0818;
+  --bg-secondary: rgba(24, 14, 40, 0.68);
+  --bg-elevated: rgba(32, 18, 52, 0.84);
+  --accent: #a78bfa;
+  --accent-strong: #c4b5fd;
+  --accent-soft: rgba(167, 139, 250, 0.2);
+  --border-subtle: rgba(167, 139, 250, 0.16);
+  --border-strong: rgba(167, 139, 250, 0.28);
+  --glass-bg: rgba(22, 12, 38, 0.72);
+  --glass-bg-strong: rgba(30, 17, 50, 0.86);
+  --glass-bg-soft: rgba(18, 10, 32, 0.58);
+}
+.dark[data-student-theme="purple"] .folio-glass-backdrop {
+  background-color: #0e0818;
+  background-image:
+    radial-gradient(44rem 34rem at 8% 6%, rgba(147, 51, 234, 0.24), transparent 62%),
+    radial-gradient(46rem 38rem at 92% 14%, rgba(124, 58, 237, 0.2), transparent 60%),
+    radial-gradient(40rem 32rem at 60% 96%, rgba(91, 33, 182, 0.22), transparent 60%);
+}
+.dark[data-student-theme="purple"] .glass-btn-accent {
+  background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 18px -4px rgba(167, 139, 250, 0.42);
+}
+
+:root[data-student-theme="orange"] {
+  --bg-canvas: #fff7ed;
+  --bg-secondary: rgba(255, 247, 237, 0.7);
+  --bg-elevated: rgba(255, 250, 243, 0.86);
+  --accent: #ea580c;
+  --accent-strong: #c2410c;
+  --accent-soft: rgba(234, 88, 12, 0.14);
+  --border-subtle: rgba(194, 65, 12, 0.13);
+  --border-strong: rgba(194, 65, 12, 0.24);
+  --glass-bg: rgba(255, 249, 242, 0.72);
+  --glass-bg-strong: rgba(255, 251, 246, 0.88);
+  --glass-bg-soft: rgba(255, 245, 235, 0.58);
+}
+[data-student-theme="orange"] .folio-glass-backdrop {
+  background-color: #fff7ed;
+  background-image:
+    radial-gradient(46rem 34rem at 6% 4%, rgba(249, 115, 22, 0.27), transparent 62%),
+    radial-gradient(42rem 36rem at 94% 12%, rgba(234, 88, 12, 0.21), transparent 60%),
+    radial-gradient(38rem 32rem at 68% 96%, rgba(253, 186, 116, 0.34), transparent 60%);
+}
+[data-student-theme="orange"] .glass-btn-accent {
+  background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 4px 14px -4px rgba(234, 88, 12, 0.45);
+}
+
+:root.dark[data-student-theme="orange"] {
+  --bg-canvas: #160b04;
+  --bg-secondary: rgba(36, 18, 8, 0.68);
+  --bg-elevated: rgba(46, 24, 10, 0.84);
+  --accent: #fb923c;
+  --accent-strong: #fdba74;
+  --accent-soft: rgba(251, 146, 60, 0.2);
+  --border-subtle: rgba(251, 146, 60, 0.16);
+  --border-strong: rgba(251, 146, 60, 0.28);
+  --glass-bg: rgba(34, 17, 7, 0.72);
+  --glass-bg-strong: rgba(44, 22, 10, 0.86);
+  --glass-bg-soft: rgba(28, 14, 6, 0.58);
+}
+.dark[data-student-theme="orange"] .folio-glass-backdrop {
+  background-color: #160b04;
+  background-image:
+    radial-gradient(44rem 34rem at 8% 6%, rgba(234, 88, 12, 0.24), transparent 62%),
+    radial-gradient(46rem 38rem at 92% 14%, rgba(249, 115, 22, 0.18), transparent 60%),
+    radial-gradient(40rem 32rem at 60% 96%, rgba(154, 52, 18, 0.22), transparent 60%);
+}
+.dark[data-student-theme="orange"] .glass-btn-accent {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 18px -4px rgba(251, 146, 60, 0.42);
+}
+
 /* Sleek Windows 11 Fluent / macOS thin subtle scrollbars */
 * {
   scrollbar-width: thin;

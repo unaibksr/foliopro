@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { RoleGateModal } from '../components/Modals/RoleGateModal';
+import { getStudentTheme, inferStudentTheme } from '../utils/studentThemes';
 import { useUserRole } from './useUserRole';
 
 const ROLE_KEY = 'foliopro.role.v1';
@@ -69,10 +70,80 @@ describe('useUserRole and RoleGateModal', () => {
     first.unmount();
 
     const reopened = renderHook(() => useUserRole());
-    expect(reopened.result.current.students.map((s) => s.name)).toEqual(['Ali']);
+    expect(reopened.result.current.students.map((s) => s.name)).toEqual([
+      '8 Red',
+      '6 Purple',
+      '4 Orange',
+      'Ali',
+    ]);
     expect(reopened.result.current.role).toBeNull();
     expect(reopened.result.current.isStudent).toBe(false);
     expect(reopened.result.current.needsRoleSelection).toBe(true);
+  });
+
+  it('pre-populates 8 Red, 6 Purple, and 4 Orange with matching themes on fresh launch', () => {
+    const { result } = renderHook(() => useUserRole());
+
+    expect(
+      result.current.students.map((s) => ({ id: s.id, name: s.name, theme: s.theme })),
+    ).toEqual([
+      { id: 'stu_8_red', name: '8 Red', theme: 'red' },
+      { id: 'stu_6_purple', name: '6 Purple', theme: 'purple' },
+      { id: 'stu_4_orange', name: '4 Orange', theme: 'orange' },
+    ]);
+  });
+
+  it('preserves existing 8 red student ID without duplicating and seeds missing defaults', () => {
+    localStorage.setItem(
+      STUDENTS_KEY,
+      JSON.stringify([{ id: 'stu_existing', name: '8 red', createdAt: 100 }]),
+    );
+
+    const { result } = renderHook(() => useUserRole());
+
+    expect(
+      result.current.students.map((s) => ({ id: s.id, name: s.name, theme: s.theme })),
+    ).toEqual([
+      { id: 'stu_existing', name: '8 red', theme: 'red' },
+      { id: 'stu_6_purple', name: '6 Purple', theme: 'purple' },
+      { id: 'stu_4_orange', name: '4 Orange', theme: 'orange' },
+    ]);
+  });
+
+  it('persists removal of a default student across reloads and clears dismissal if re-added', () => {
+    const first = renderHook(() => useUserRole());
+
+    act(() => {
+      first.result.current.removeStudent('stu_6_purple');
+    });
+    expect(first.result.current.students.map((s) => s.id)).toEqual([
+      'stu_8_red',
+      'stu_4_orange',
+    ]);
+    first.unmount();
+
+    const reopened = renderHook(() => useUserRole());
+    expect(reopened.result.current.students.map((s) => s.id)).toEqual([
+      'stu_8_red',
+      'stu_4_orange',
+    ]);
+
+    act(() => {
+      const res = reopened.result.current.addStudent('6 Purple');
+      expect(res.ok).toBe(true);
+      if (res.ok) expect(res.student.theme).toBe('purple');
+    });
+    expect(localStorage.getItem('foliopro.dismissedDefaultStudents.v1')).toBeNull();
+  });
+
+  it('infers red, purple, and orange themes for built-in and custom names and returns null otherwise', () => {
+    expect(inferStudentTheme('8 Red')).toBe('red');
+    expect(inferStudentTheme('7 Red')).toBe('red');
+    expect(inferStudentTheme('Six Purple')).toBe('purple');
+    expect(inferStudentTheme('4 orange')).toBe('orange');
+    expect(inferStudentTheme('Ali')).toBeNull();
+    expect(getStudentTheme({ name: 'Ali' })).toBeNull();
+    expect(getStudentTheme({ name: '7 Red' })?.key).toBe('red');
   });
 
   it('resets RoleGateModal back to the role choice step when reopened', () => {
@@ -112,5 +183,32 @@ describe('useUserRole and RoleGateModal', () => {
 
     expect(screen.getByRole('button', { name: /I'm a Teacher/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /I'm a Student/i })).toBeInTheDocument();
+  });
+
+  it('renders themed red, purple, and orange student cards in RoleGateModal', () => {
+    render(
+      createElement(RoleGateModal, {
+        open: true,
+        students: [
+          { id: 'stu_8_red', name: '8 Red', theme: 'red', createdAt: 1 },
+          { id: 'stu_6_purple', name: '6 Purple', theme: 'purple', createdAt: 2 },
+          { id: 'stu_4_orange', name: '4 Orange', theme: 'orange', createdAt: 3 },
+        ],
+        onSelectTeacher: vi.fn(),
+        onSelectStudent: vi.fn(),
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /I'm a Student/i }));
+
+    expect(screen.getByRole('button', { name: /8 Red/i }).className).toContain(
+      'border-red-500/30',
+    );
+    expect(screen.getByRole('button', { name: /6 Purple/i }).className).toContain(
+      'border-purple-500/30',
+    );
+    expect(screen.getByRole('button', { name: /4 Orange/i }).className).toContain(
+      'border-orange-500/30',
+    );
   });
 });

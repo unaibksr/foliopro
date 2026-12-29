@@ -9,6 +9,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import type { StudentProfile } from '../../hooks/useUserRole';
+import { getStudentTheme } from '../../utils/studentThemes';
 
 interface RoleGateModalProps {
   open: boolean;
@@ -121,15 +122,26 @@ export function RoleGateModal({
               <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                 {students.map((student) => {
                   const count = studentNoteCounts?.[student.id];
+                  const theme = getStudentTheme(student);
                   return (
                     <button
                       key={student.id}
                       type="button"
                       onClick={() => onSelectStudent(student.id)}
-                      className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 px-3.5 py-2.5 text-left transition-all hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/40 cursor-pointer"
+                      className={`group flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
+                        theme
+                          ? theme.cardClass
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/40'
+                      }`}
                     >
                       <span className="flex min-w-0 items-center gap-2.5">
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-strong)]">
+                        <span
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                            theme
+                              ? theme.avatarClass
+                              : 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                          }`}
+                        >
                           {student.name.trim().charAt(0).toUpperCase()}
                         </span>
                         <span className="min-w-0">
@@ -143,7 +155,7 @@ export function RoleGateModal({
                           )}
                         </span>
                       </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)] group-hover:text-[var(--accent-strong)]">
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)] group-hover:text-[var(--text-heading)]">
                         <Eye className="h-3.5 w-3.5" />
                         <span>View only</span>
                         <ChevronRight className="h-3.5 w-3.5" />

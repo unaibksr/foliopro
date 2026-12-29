@@ -11,6 +11,7 @@ import {
 import type { StudentProfile } from '../../hooks/useUserRole';
 import type { NoteMeta } from '../../types/note';
 import { countNotesForStudent } from '../../utils/assignments';
+import { getStudentTheme } from '../../utils/studentThemes';
 
 interface ManageStudentsModalProps {
   open: boolean;
@@ -152,13 +153,16 @@ export function ManageStudentsModal({
             {students.map((student) => {
               const counts = countNotesForStudent(notes, student.id);
               const isFiltered = selectedStudentId === student.id;
+              const theme = getStudentTheme(student);
               return (
                 <li
                   key={student.id}
                   className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 transition-colors ${
                     isFiltered
                       ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)]/50'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70'
+                      : theme
+                        ? theme.cardClass
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70'
                   }`}
                 >
                   {editingId === student.id ? (
@@ -200,7 +204,13 @@ export function ManageStudentsModal({
                   ) : (
                     <>
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-strong)]">
+                        <span
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                            theme
+                              ? theme.avatarClass
+                              : 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                          }`}
+                        >
                           {student.name.trim().charAt(0).toUpperCase()}
                         </span>
                         <div className="min-w-0">

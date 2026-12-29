@@ -3,6 +3,7 @@ import { Check, Lock, UserPlus, Users } from 'lucide-react';
 import type { StudentProfile } from '../../hooks/useUserRole';
 import type { NoteVisibility } from '../../types/note';
 import { getAssignmentSummary } from '../../utils/assignments';
+import { getStudentTheme } from '../../utils/studentThemes';
 
 interface StudentAssignmentSelectorProps {
   noteVisibility?: NoteVisibility;
@@ -84,6 +85,10 @@ export function StudentAssignmentSelector({
   };
 
   const isRestricted = summary.mode !== 'all';
+  const singleStudentTheme =
+    summary.mode === 'selected' && summary.validIds.length === 1
+      ? getStudentTheme(students.find((s) => s.id === summary.validIds[0]))
+      : null;
 
   return (
     <div ref={ref} className="relative no-print">
@@ -92,7 +97,9 @@ export function StudentAssignmentSelector({
         onClick={() => setOpen((v) => !v)}
         className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium transition-colors cursor-pointer ${
           summary.mode === 'selected'
-            ? 'border border-[var(--accent)]/35 bg-[var(--accent-soft)]/80 text-[var(--accent-strong)] hover:border-[var(--accent)]'
+            ? singleStudentTheme
+              ? singleStudentTheme.pillClass
+              : 'border border-[var(--accent)]/35 bg-[var(--accent-soft)]/80 text-[var(--accent-strong)] hover:border-[var(--accent)]'
             : summary.mode === 'private'
               ? 'border border-[var(--border-strong)] bg-[var(--bg-secondary)] text-[var(--text-muted)] hover:text-[var(--text-heading)]'
               : 'glass-pill text-[var(--text-primary)]'
@@ -107,6 +114,10 @@ export function StudentAssignmentSelector({
       >
         {summary.mode === 'private' ? (
           <Lock className="h-3 w-3 shrink-0" />
+        ) : singleStudentTheme ? (
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${singleStudentTheme.dotClass}`}
+          />
         ) : (
           <Users
             className={`h-3 w-3 shrink-0 ${
@@ -187,6 +198,7 @@ export function StudentAssignmentSelector({
               {students.map((student) => {
                 const checked =
                   summary.mode === 'selected' && selectedSet.has(student.id);
+                const theme = getStudentTheme(student);
                 return (
                   <button
                     key={student.id}
@@ -200,7 +212,13 @@ export function StudentAssignmentSelector({
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[10px] font-bold text-[var(--accent-strong)]">
+                      <span
+                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                          theme
+                            ? theme.avatarClass
+                            : 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                        }`}
+                      >
                         {student.name.trim().charAt(0).toUpperCase()}
                       </span>
                       <span className="truncate">{student.name}</span>

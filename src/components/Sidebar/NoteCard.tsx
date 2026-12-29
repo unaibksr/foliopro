@@ -2,6 +2,7 @@ import { Lock, Pin, RotateCcw, Trash2, Users } from 'lucide-react';
 import type { StudentProfile } from '../../hooks/useUserRole';
 import type { NoteMeta } from '../../types/note';
 import { getAssignmentSummary } from '../../utils/assignments';
+import { getStudentTheme } from '../../utils/studentThemes';
 import { getSubjectColor } from '../../utils/subjects';
 import { formatRelativeTime } from '../../utils/text';
 import { containsRtlScript } from '../../utils/urduNormalize';
@@ -108,19 +109,37 @@ export function NoteCard({
               <span className="truncate">{note.subject}</span>
             </span>
           )}
-          {assignment && assignment.mode === 'selected' && (
-            <span
-              className="inline-flex max-w-[105px] items-center gap-1 truncate rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-strong)]"
-              title={
-                assignment.names.length > 0
-                  ? `Assigned to: ${assignment.names.join(', ')}`
-                  : 'Assigned to no active student'
-              }
-            >
-              <Users className="h-2.5 w-2.5 shrink-0" />
-              <span className="truncate">{assignment.label}</span>
-            </span>
-          )}
+          {assignment && assignment.mode === 'selected' && (() => {
+            const singleTheme =
+              assignment.validIds.length === 1
+                ? getStudentTheme(
+                    students.find((s) => s.id === assignment.validIds[0]),
+                  )
+                : null;
+            return (
+              <span
+                className={`inline-flex max-w-[105px] items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                  singleTheme
+                    ? singleTheme.badgeClass
+                    : 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                }`}
+                title={
+                  assignment.names.length > 0
+                    ? `Assigned to: ${assignment.names.join(', ')}`
+                    : 'Assigned to no active student'
+                }
+              >
+                {singleTheme ? (
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${singleTheme.dotClass}`}
+                  />
+                ) : (
+                  <Users className="h-2.5 w-2.5 shrink-0" />
+                )}
+                <span className="truncate">{assignment.label}</span>
+              </span>
+            );
+          })()}
           {assignment && assignment.mode === 'private' && (
             <span
               className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-secondary)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)] border border-[var(--border-subtle)]"
