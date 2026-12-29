@@ -4,8 +4,6 @@ import {
   Archive,
   Cloud,
   CloudOff,
-  Folder as FolderIcon,
-  FolderPlus,
   GraduationCap,
   Inbox,
   Layers,
@@ -17,21 +15,20 @@ import {
   Settings,
   SlidersHorizontal,
   Sun,
-  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import type { StudentProfile } from '../../hooks/useUserRole';
-import type { Folder, NoteMeta, SyncStatus, ThemeMode } from '../../types/note';
+import type { NoteMeta, SyncStatus, ThemeMode } from '../../types/note';
 import { getSubjectColor } from '../../utils/subjects';
 import { NoteCard } from './NoteCard';
 
-export type SidebarFilter = 'all' | 'unfiled' | 'archive' | string;
+export type SidebarFilter = 'all' | 'no-subject' | 'archive';
 
 interface SidebarProps {
   notes: NoteMeta[];
   allActiveSubjects: string[];
-  folders: Folder[];
+  customSubjects?: string[];
   activeFilter: SidebarFilter;
   selectedSubject: string | null;
   selectedStudentId?: string | null;
@@ -48,8 +45,8 @@ interface SidebarProps {
   onOpenStudentsManager?: () => void;
   onSelectNote: (id: string) => void;
   onNewNote: () => void;
-  onCreateFolder: (name: string) => void;
-  onDeleteFolder: (id: string) => void;
+  onCreateSubject?: (name: string) => void;
+  onDeleteCustomSubject?: (name: string) => void;
   onTogglePin: (id: string, pinned: boolean) => void;
   onArchiveNote: (id: string) => void;
   onRestoreNote: (id: string) => void;
@@ -65,7 +62,7 @@ interface SidebarProps {
 export function Sidebar({
   notes,
   allActiveSubjects,
-  folders,
+  customSubjects = [],
   activeFilter,
   selectedSubject,
   selectedStudentId = null,
@@ -82,8 +79,8 @@ export function Sidebar({
   onOpenStudentsManager,
   onSelectNote,
   onNewNote,
-  onCreateFolder,
-  onDeleteFolder,
+  onCreateSubject,
+  onDeleteCustomSubject,
   onTogglePin,
   onArchiveNote,
   onRestoreNote,
@@ -96,8 +93,8 @@ export function Sidebar({
   onCollapse,
 }: SidebarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [creatingFolder, setCreatingFolder] = useState(false);
-  const [folderDraft, setFolderDraft] = useState('');
+  const [creatingSubject, setCreatingSubject] = useState(false);
+  const [subjectDraft, setSubjectDraft] = useState('');
   const listRef = useRef<HTMLDivElement | null>(null);
   const filterPopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -130,22 +127,21 @@ export function Sidebar({
     };
   }, [filtersOpen]);
 
-  const handleFolderSubmit = (e: React.FormEvent) => {
+  const handleSubjectSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!folderDraft.trim()) return;
-    onCreateFolder(folderDraft.trim());
-    setFolderDraft('');
-    setCreatingFolder(false);
+    const trimmed = subjectDraft.trim();
+    if (!trimmed) return;
+    onCreateSubject?.(trimmed);
+    setSubjectDraft('');
+    setCreatingSubject(false);
   };
 
   const activeFilterLabel =
     activeFilter === 'all'
       ? null
-      : activeFilter === 'unfiled'
-        ? 'Unfiled'
-        : activeFilter === 'archive'
-          ? 'Archive (7d)'
-          : folders.find((f) => f.id === activeFilter)?.name ?? 'Folder';
+      : activeFilter === 'no-subject'
+        ? 'No Subject'
+        : 'Archive (7d)';
 
   const selectedStudentLabel =
     selectedStudentId
@@ -155,6 +151,8 @@ export function Sidebar({
   const hasActiveFilter = Boolean(
     activeFilterLabel || selectedSubject || selectedStudentLabel,
   );
+
+  const customSubjectSet = new Set(customSubjects.map((s) => s.toLowerCase()));
 
   const navBtnCls = (active: boolean) =>
     `flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
@@ -309,7 +307,7 @@ export function Sidebar({
         ref={filterPopoverRef}
         className="relative hidden items-center justify-between gap-1 border-t border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-2.5 py-1.5 backdrop-blur-xl md:flex"
       >
-        {/* Upward Popover for Folders, Archive & Subjects */}
+        {/* Upward Popover for Subjects, Archive & Students */}
         {filtersOpen && (
           <div className="glass-popover absolute bottom-12 left-2 right-2 z-50 max-h-80 overflow-y-auto rounded-2xl p-2.5">
             <div className="space-y-0.5">
@@ -329,14 +327,14 @@ export function Sidebar({
               <button
                 type="button"
                 onClick={() => {
-                  onSelectFilter('unfiled');
+                  onSelectFilter('no-subject');
                   setFiltersOpen(false);
                 }}
-                className={navBtnCls(activeFilter === 'unfiled')}
+                className={navBtnCls(activeFilter === 'no-subject')}
               >
                 <span className="flex items-center gap-2">
                   <Inbox className="h-3.5 w-3.5" />
-                  Unfiled
+                  No Subject
                 </span>
               </button>
               {!readOnly && (
@@ -361,109 +359,97 @@ export function Sidebar({
               )}
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              <span>Folders</span>
-              {!readOnly && (
-                <button
-                  type="button"
-                  onClick={() => setCreatingFolder((v) => !v)}
-                  className="rounded p-0.5 hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] cursor-pointer"
-                  title="New folder"
-                  aria-label="New folder"
-                >
-                  <FolderPlus className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            {!readOnly && creatingFolder && (
-              <form onSubmit={handleFolderSubmit} className="mt-1.5 px-1">
-                <input
-                  autoFocus
-                  type="text"
-                  value={folderDraft}
-                  onChange={(e) => setFolderDraft(e.target.value)}
-                  onBlur={() => {
-                    if (!folderDraft.trim()) setCreatingFolder(false);
-                  }}
-                  placeholder="Folder name…"
-                  className="w-full rounded-lg border border-[var(--accent)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs text-[var(--text-heading)] outline-none"
-                />
-              </form>
-            )}
-
-            {folders.length > 0 && (
-              <div className="mt-1 space-y-0.5">
-                {folders.map((folder) => (
-                  <div
-                    key={folder.id}
-                    className={`group flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
-                      activeFilter === folder.id
-                        ? 'glass-card-active text-[var(--accent-strong)]'
-                        : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-                    }`}
-                    onClick={() => {
-                      onSelectFilter(folder.id);
-                      setFiltersOpen(false);
-                    }}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <FolderIcon
-                        className="h-3.5 w-3.5 shrink-0"
-                        style={{ color: folder.color }}
-                      />
-                      <span className="truncate">{folder.name}</span>
-                    </span>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteFolder(folder.id);
-                        }}
-                        className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
-                        title="Delete folder"
-                        aria-label={`Delete folder ${folder.name}`}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {allActiveSubjects.length > 0 && activeFilter !== 'archive' && (
+            {activeFilter !== 'archive' && (
               <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2">
-                <div className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Subjects
+                <div className="mb-1.5 flex items-center justify-between px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  <span>Subjects</span>
+                  {!readOnly && onCreateSubject && (
+                    <button
+                      type="button"
+                      onClick={() => setCreatingSubject((v) => !v)}
+                      className="rounded p-0.5 hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] cursor-pointer"
+                      title="New subject"
+                      aria-label="New subject"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-                <div className="flex flex-wrap gap-1.5 px-1">
-                  {allActiveSubjects.map((subj) => {
-                    const active = selectedSubject === subj;
-                    return (
-                      <button
-                        key={subj}
-                        type="button"
-                        onClick={() => {
-                          onSelectSubject(active ? null : subj);
-                          setFiltersOpen(false);
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${
-                          active
-                            ? 'bg-[var(--text-heading)] text-[var(--bg-canvas)]'
-                            : 'glass-pill text-[var(--text-primary)]'
-                        }`}
-                      >
+
+                {!readOnly && creatingSubject && (
+                  <form onSubmit={handleSubjectSubmit} className="mb-2 px-1">
+                    <input
+                      autoFocus
+                      type="text"
+                      value={subjectDraft}
+                      onChange={(e) => setSubjectDraft(e.target.value)}
+                      onBlur={() => {
+                        if (!subjectDraft.trim()) setCreatingSubject(false);
+                      }}
+                      placeholder="New subject name…"
+                      className="w-full rounded-lg border border-[var(--accent)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs text-[var(--text-heading)] outline-none"
+                    />
+                  </form>
+                )}
+
+                {allActiveSubjects.length === 0 ? (
+                  <p className="px-2 py-1 text-[11px] text-[var(--text-muted)]">
+                    No subjects yet.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5 px-1">
+                    {allActiveSubjects.map((subj) => {
+                      const active = selectedSubject === subj;
+                      const isCustom = customSubjectSet.has(subj.toLowerCase());
+                      const noteCount = notes.filter(
+                        (n) => !n.deleted && n.subject === subj,
+                      ).length;
+                      const canDelete =
+                        !readOnly &&
+                        onDeleteCustomSubject &&
+                        isCustom &&
+                        noteCount === 0 &&
+                        !selectedSubject;
+                      return (
                         <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: getSubjectColor(subj) }}
-                        />
-                        {subj}
-                      </button>
-                    );
-                  })}
-                </div>
+                          key={subj}
+                          className="inline-flex items-center gap-0.5"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (activeFilter !== 'all') onSelectFilter('all');
+                              onSelectSubject(active ? null : subj);
+                              setFiltersOpen(false);
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${
+                              active
+                                ? 'bg-[var(--text-heading)] text-[var(--bg-canvas)]'
+                                : 'glass-pill text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: getSubjectColor(subj) }}
+                            />
+                            {subj}
+                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteCustomSubject(subj)}
+                              className="rounded-full p-0.5 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                              title={`Delete subject ${subj}`}
+                              aria-label={`Delete subject ${subj}`}
+                            >
+                              <X className="h-2.5 w-2.5" />
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
             {!readOnly && activeFilter !== 'archive' && onOpenStudentsManager && (
@@ -526,8 +512,8 @@ export function Sidebar({
                 ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
                 : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)]'
             }`}
-            title="Folders, Archive & Subjects"
-            aria-label="Filter notes by folder or subject"
+            title="Subjects, Archive & Students"
+            aria-label="Filter notes by subject"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </button>

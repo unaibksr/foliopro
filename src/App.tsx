@@ -15,7 +15,6 @@ import {
   Cloud,
   CloudOff,
   Eye,
-  Folder as FolderIcon,
   GitCompare,
   GraduationCap,
   Maximize2,
@@ -28,8 +27,8 @@ import {
 import { listStudyCards, removeStudentFromAllNotes } from './db/indexedDb';
 import type { ConflictNotice, NoteRevision } from './types/note';
 import { useAppearance } from './hooks/useAppearance';
-import { useFolders } from './hooks/useFolders';
 import { useNotes } from './hooks/useNotes';
+import { useSubjects } from './hooks/useSubjects';
 import { useSync } from './hooks/useSync';
 import { useBackHandler } from './hooks/useBackHandler';
 import { useUserRole } from './hooks/useUserRole';
@@ -43,7 +42,7 @@ import { SubjectSelector } from './components/Editor/SubjectSelector';
 import { StudentAssignmentSelector } from './components/Editor/StudentAssignmentSelector';
 import { OutlinePopover } from './components/Editor/OutlinePopover';
 import { RoleGateModal } from './components/Modals/RoleGateModal';
-import { FolderGrid } from './components/Mobile/FolderGrid';
+import { SubjectGrid } from './components/Mobile/SubjectGrid';
 import { BottomNav, type MobileTab } from './components/Mobile/BottomNav';
 import { PWAUpdateToast } from './components/PWAUpdateToast';
 import {
@@ -107,7 +106,7 @@ export function App() {
     toggleQuoteHighlights,
   } = useAppearance();
 
-  const { folders, addFolder, removeFolder, reloadFolders } = useFolders();
+  const { customSubjects, addSubject, removeSubject } = useSubjects();
   const {
     metas,
     activeNoteId,
@@ -145,9 +144,13 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeFilter, setActiveFilter] = useState<SidebarFilter>(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('folder') || 'all';
+    const view = params.get('view');
+    return view === 'archive' || view === 'no-subject' ? view : 'all';
   });
-  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('subject') || null;
+  });
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('notes');
   const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
@@ -223,15 +226,21 @@ export function App() {
     }
   }, [searchOpen, ensureSearchIndexed]);
 
-  // URL Deep-Link sync (?folder=<id>&note=<id>) — wait until initial hydration finishes
+  // URL Deep-Link sync (?subject=<name>&view=<filter>&note=<id>) — wait until initial hydration finishes
   useEffect(() => {
     if (loading) return;
     const url = new URL(window.location.href);
     if (url.pathname === '/share-target') url.pathname = '/';
-    if (activeFilter && activeFilter !== 'all') {
-      url.searchParams.set('folder', activeFilter);
+    url.searchParams.delete('folder');
+    if (activeFilter !== 'all') {
+      url.searchParams.set('view', activeFilter);
     } else {
-      url.searchParams.delete('folder');
+      url.searchParams.delete('view');
+    }
+    if (selectedSubject) {
+      url.searchParams.set('subject', selectedSubject);
+    } else {
+      url.searchParams.delete('subject');
     }
     if (activeNoteId) {
       url.searchParams.set('note', activeNoteId);
@@ -239,24 +248,19 @@ export function App() {
       url.searchParams.delete('note');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [loading, activeFilter, activeNoteId]);
+  }, [loading, activeFilter, selectedSubject, activeNoteId]);
 
   const handleCreateNote = useCallback(async () => {
     if (isStudent) return;
-    const folderId =
-      activeFilter !== 'all' &&
-      activeFilter !== 'unfiled' &&
-      activeFilter !== 'archive'
-        ? activeFilter
-        : null;
     await addNote({
-      folderId,
       subject: selectedSubject,
       ...(selectedStudentId
         ? { noteVisibility: 'selected', assignedStudentIds: [selectedStudentId] }
         : {}),
     });
-    if (activeFilter === 'archive') setActiveFilter('all');
+    if (activeFilter === 'archive' || activeFilter === 'no-subject') {
+      setActiveFilter('all');
+    }
     setMobileEditorOpen(true);
   }, [isStudent, activeFilter, selectedSubject, selectedStudentId, addNote]);
 
@@ -322,21 +326,19 @@ export function App() {
     for (const m of visibleNotes) {
       if (!m.deleted && m.subject) set.add(m.subject);
     }
+    if (!isStudent) {
+      for (const name of customSubjects) {
+        if (name.trim()) set.add(name.trim());
+      }
+    }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [visibleNotes]);
+  }, [visibleNotes, isStudent, customSubjects]);
 
   const filteredNotes = useMemo(() => {
     return visibleNotes.filter((m) => {
       if (activeFilter === 'archive') return m.deleted;
       if (m.deleted) return false;
-      if (activeFilter === 'unfiled' && m.folderId !== null) return false;
-      if (
-        activeFilter !== 'all' &&
-        activeFilter !== 'unfiled' &&
-        m.folderId !== activeFilter
-      ) {
-        return false;
-      }
+      if (activeFilter === 'no-subject' && m.subject) return false;
       if (selectedSubject && m.subject !== selectedSubject) return false;
       if (
         !isStudent &&
@@ -356,11 +358,6 @@ export function App() {
       (m) => !m.deleted && m.id !== activeNoteId && m.links.includes(activeNoteId),
     );
   }, [visibleNotes, activeNoteId]);
-
-  const activeFolderName = useMemo(() => {
-    if (!displayedNote?.folderId) return null;
-    return folders.find((f) => f.id === displayedNote.folderId)?.name ?? null;
-  }, [displayedNote, folders]);
 
   const handleSelectNote = useCallback(
     (id: string) => {
@@ -438,7 +435,7 @@ export function App() {
           <Sidebar
             notes={filteredNotes}
             allActiveSubjects={allActiveSubjects}
-            folders={folders}
+            customSubjects={customSubjects}
             activeFilter={activeFilter}
             selectedSubject={selectedSubject}
             selectedStudentId={selectedStudentId}
@@ -453,15 +450,26 @@ export function App() {
               setActiveFilter(f);
               setSelectedSubject(null);
             }}
-            onSelectSubject={setSelectedSubject}
+            onSelectSubject={(subj) => {
+              setActiveFilter('all');
+              setSelectedSubject(subj);
+            }}
             onSelectStudentFilter={setSelectedStudentId}
             onOpenStudentsManager={() => setStudentsModalOpen(true)}
             onSelectNote={handleSelectNote}
             onNewNote={() => void handleCreateNote()}
-            onCreateFolder={(name) => void addFolder(name)}
-            onDeleteFolder={(id) => {
-              void removeFolder(id);
-              if (activeFilter === id) setActiveFilter('all');
+            onCreateSubject={(name) => {
+              const created = addSubject(name);
+              if (created) {
+                setActiveFilter('all');
+                setSelectedSubject(created);
+              }
+            }}
+            onDeleteCustomSubject={(name) => {
+              removeSubject(name);
+              if (selectedSubject?.toLowerCase() === name.toLowerCase()) {
+                setSelectedSubject(null);
+              }
             }}
             onTogglePin={(id, pinned) => void editNote(id, { pinned })}
             onArchiveNote={(id) => void archiveNote(id)}
@@ -477,14 +485,14 @@ export function App() {
         </div>
       )}
 
-      {/* Mobile List / Folder Grid View (when editor is not stacked on top) */}
+      {/* Mobile List / Subject Grid View (when editor is not stacked on top) */}
       {!mobileEditorOpen && (
         <div className="flex h-full w-full flex-col pb-16 md:hidden">
           {mobileTab === 'notes' ? (
             <Sidebar
               notes={filteredNotes}
               allActiveSubjects={allActiveSubjects}
-              folders={folders}
+              customSubjects={customSubjects}
               activeFilter={activeFilter}
               selectedSubject={selectedSubject}
               selectedStudentId={selectedStudentId}
@@ -499,13 +507,27 @@ export function App() {
                 setActiveFilter(f);
                 setSelectedSubject(null);
               }}
-              onSelectSubject={setSelectedSubject}
+              onSelectSubject={(subj) => {
+                setActiveFilter('all');
+                setSelectedSubject(subj);
+              }}
               onSelectStudentFilter={setSelectedStudentId}
               onOpenStudentsManager={() => setStudentsModalOpen(true)}
               onSelectNote={handleSelectNote}
               onNewNote={() => void handleCreateNote()}
-              onCreateFolder={(name) => void addFolder(name)}
-              onDeleteFolder={(id) => void removeFolder(id)}
+              onCreateSubject={(name) => {
+                const created = addSubject(name);
+                if (created) {
+                  setActiveFilter('all');
+                  setSelectedSubject(created);
+                }
+              }}
+              onDeleteCustomSubject={(name) => {
+                removeSubject(name);
+                if (selectedSubject?.toLowerCase() === name.toLowerCase()) {
+                  setSelectedSubject(null);
+                }
+              }}
               onTogglePin={(id, pinned) => void editNote(id, { pinned })}
               onArchiveNote={(id) => void archiveNote(id)}
               onRestoreNote={(id) => void unarchiveNote(id)}
@@ -517,15 +539,45 @@ export function App() {
               onTriggerSync={triggerSync}
             />
           ) : (
-            <FolderGrid
-              folders={folders}
+            <SubjectGrid
+              subjects={allActiveSubjects}
+              customSubjects={customSubjects}
               notes={visibleNotes}
               readOnly={isStudent}
-              onSelectFilter={(f) => {
-                setActiveFilter(f);
+              onSelectAll={() => {
+                setActiveFilter('all');
+                setSelectedSubject(null);
                 setMobileTab('notes');
               }}
-              onCreateFolder={(name) => void addFolder(name)}
+              onSelectNoSubject={() => {
+                setActiveFilter('no-subject');
+                setSelectedSubject(null);
+                setMobileTab('notes');
+              }}
+              onSelectArchive={() => {
+                setActiveFilter('archive');
+                setSelectedSubject(null);
+                setMobileTab('notes');
+              }}
+              onSelectSubject={(subj) => {
+                addSubject(subj);
+                setActiveFilter('all');
+                setSelectedSubject(subj);
+                setMobileTab('notes');
+              }}
+              onCreateSubject={(name) => {
+                const created = addSubject(name);
+                if (created) {
+                  setActiveFilter('all');
+                  setSelectedSubject(created);
+                }
+              }}
+              onDeleteCustomSubject={(name) => {
+                removeSubject(name);
+                if (selectedSubject?.toLowerCase() === name.toLowerCase()) {
+                  setSelectedSubject(null);
+                }
+              }}
             />
           )}
           <BottomNav
@@ -618,34 +670,14 @@ export function App() {
                     ) : (
                       <SubjectSelector
                         value={displayedNote.subject}
+                        customSubjects={customSubjects}
                         onChange={(subject) =>
                           void editNote(displayedNote.id, { subject })
                         }
+                        onAddCustomSubject={(name) => {
+                          addSubject(name);
+                        }}
                       />
-                    )}
-
-                    {/* Folder Selector (compact, teacher only) */}
-                    {!isStudent && folders.length > 0 && (
-                      <label className="glass-pill hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-[var(--text-muted)] sm:inline-flex">
-                        <FolderIcon className="h-3 w-3" />
-                        <select
-                          value={displayedNote.folderId ?? ''}
-                          onChange={(e) =>
-                            void editNote(displayedNote.id, {
-                              folderId: e.target.value || null,
-                            })
-                          }
-                          className="max-w-[100px] bg-transparent text-[11px] text-[var(--text-primary)] outline-none cursor-pointer"
-                          aria-label="Assign folder"
-                        >
-                          <option value="">Unfiled</option>
-                          {folders.map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
                     )}
 
                     {/* Student Assignment Selector (teacher only) */}
@@ -880,7 +912,6 @@ export function App() {
                   noteId={displayedNote.id}
                   context={{
                     noteTitle: displayedNote.title,
-                    folderName: activeFolderName,
                     subject: displayedNote.subject,
                     notePlainText: displayedNote.plainText,
                     selection: aiSelection,
@@ -1012,7 +1043,6 @@ export function App() {
             }}
             onClose={() => setVaultOpen(false)}
             onVaultImported={() => {
-              void reloadFolders();
               void reloadNotes().then((all) => rebuildSearchIndex(all));
               void refreshDueCards();
             }}

@@ -1,6 +1,6 @@
-import { FileText, Folder, Plus, Settings } from 'lucide-react';
+import { BookOpen, FileText, Plus, Settings } from 'lucide-react';
 
-export type MobileTab = 'notes' | 'folders';
+export type MobileTab = 'notes' | 'subjects';
 
 interface BottomNavProps {
   activeTab: MobileTab;
@@ -37,15 +37,15 @@ export function BottomNav({
 
       <button
         type="button"
-        onClick={() => onSelectTab('folders')}
+        onClick={() => onSelectTab('subjects')}
         className={`flex flex-col items-center gap-0.5 rounded-full px-4 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-          activeTab === 'folders'
+          activeTab === 'subjects'
             ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
             : 'text-[var(--text-muted)]'
         }`}
       >
-        <Folder className="h-4.5 w-4.5" />
-        <span>Folders</span>
+        <BookOpen className="h-4.5 w-4.5" />
+        <span>Subjects</span>
       </button>
 
       {!readOnly && (

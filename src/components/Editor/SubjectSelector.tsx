@@ -1,13 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, X } from 'lucide-react';
 import { getSubjectColor, SUBJECT_PRESETS } from '../../utils/subjects';
 
 interface SubjectSelectorProps {
   value?: string | null;
+  customSubjects?: string[];
   onChange: (subject: string | null) => void;
+  onAddCustomSubject?: (name: string) => void;
 }
 
-export function SubjectSelector({ value, onChange }: SubjectSelectorProps) {
+export function SubjectSelector({
+  value,
+  customSubjects = [],
+  onChange,
+  onAddCustomSubject,
+}: SubjectSelectorProps) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState('');
   const ref = useRef<HTMLDivElement | null>(null);
@@ -20,6 +27,17 @@ export function SubjectSelector({ value, onChange }: SubjectSelectorProps) {
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
+
+  const subjectOptions = useMemo(() => {
+    const presetLower = new Set(SUBJECT_PRESETS.map((s) => s.name.toLowerCase()));
+    const extras = customSubjects
+      .filter((name) => !presetLower.has(name.toLowerCase()))
+      .map((name) => ({ name, color: getSubjectColor(name) }));
+    return [
+      ...SUBJECT_PRESETS.map((s) => ({ name: s.name, color: s.color })),
+      ...extras,
+    ];
+  }, [customSubjects]);
 
   const color = getSubjectColor(value);
 
@@ -68,7 +86,7 @@ export function SubjectSelector({ value, onChange }: SubjectSelectorProps) {
           </div>
 
           <div className="max-h-48 space-y-0.5 overflow-y-auto">
-            {SUBJECT_PRESETS.map((s) => {
+            {subjectOptions.map((s) => {
               const selected = value === s.name;
               return (
                 <button
@@ -96,8 +114,10 @@ export function SubjectSelector({ value, onChange }: SubjectSelectorProps) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (custom.trim()) {
-                onChange(custom.trim());
+              const nextName = custom.trim();
+              if (nextName) {
+                onAddCustomSubject?.(nextName);
+                onChange(nextName);
                 setCustom('');
                 setOpen(false);
               }
