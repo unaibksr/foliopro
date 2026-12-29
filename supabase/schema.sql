@@ -70,6 +70,9 @@ create trigger trg_notes_server_updated_at
 alter table public.folders enable row level security;
 alter table public.notes enable row level security;
 
+grant select, insert, update, delete on table public.folders to authenticated, service_role;
+grant select, insert, update, delete on table public.notes to authenticated, service_role;
+
 drop policy if exists "folders_select_own" on public.folders;
 create policy "folders_select_own" on public.folders
   for select to authenticated
