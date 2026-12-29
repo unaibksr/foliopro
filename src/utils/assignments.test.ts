@@ -9,7 +9,7 @@ import {
 } from './assignments';
 
 const STUDENTS: StudentProfile[] = [
-  { id: 'stu_1', name: 'Ayesha', createdAt: 1 },
+  { id: 'stu_1', name: '8 red', createdAt: 1 },
   { id: 'stu_2', name: 'Ali', createdAt: 2 },
   { id: 'stu_3', name: 'Zara', createdAt: 3 },
 ];
@@ -34,62 +34,98 @@ function makeNote(overrides: Partial<NoteMeta> = {}): NoteMeta {
 }
 
 describe('note assignment utilities', () => {
-  it('treats legacy notes without visibility fields as visible to all students', () => {
-    const legacy = makeNote();
-    expect(getEffectiveVisibility(legacy)).toBe('all');
-    expect(isNoteVisibleToStudent(legacy, 'stu_1')).toBe(true);
-    expect(getAssignmentSummary(legacy, STUDENTS).label).toBe('All students');
+  it('hides unassigned and legacy all notes from all students', () => {
+    const missingVisibility = makeNote({ id: 'legacy_missing' });
+    const legacyAll = makeNote({
+      id: 'legacy_all',
+      noteVisibility: 'all',
+      assignedStudentIds: [],
+    });
+
+    expect(getEffectiveVisibility(missingVisibility)).toBe('private');
+    expect(getEffectiveVisibility(legacyAll)).toBe('private');
+    expect(isNoteVisibleToStudent(missingVisibility, 'stu_1')).toBe(false);
+    expect(isNoteVisibleToStudent(legacyAll, 'stu_1')).toBe(false);
+    expect(getAssignmentSummary(missingVisibility, STUDENTS).label).toBe('Teacher only');
+    expect(getAssignmentSummary(legacyAll, STUDENTS).label).toBe('Teacher only');
   });
 
-  it('hides private (teacher-only) notes from all students', () => {
-    const priv = makeNote({ noteVisibility: 'private', assignedStudentIds: [] });
+  it('hides private notes from all students even with stale assignedStudentIds', () => {
+    const priv = makeNote({
+      noteVisibility: 'private',
+      assignedStudentIds: ['stu_1', 'stu_2'],
+    });
+    expect(getEffectiveVisibility(priv)).toBe('private');
     expect(isNoteVisibleToStudent(priv, 'stu_1')).toBe(false);
     expect(isNoteVisibleToStudent(priv, 'stu_2')).toBe(false);
     expect(getAssignmentSummary(priv, STUDENTS).label).toBe('Teacher only');
   });
 
-  it('restricts selected notes exclusively to assigned students', () => {
+  it('restricts assigned notes exclusively to assigned students', () => {
     const assigned = makeNote({
       noteVisibility: 'selected',
       assignedStudentIds: ['stu_1', 'stu_2'],
     });
+    expect(getEffectiveVisibility(assigned)).toBe('selected');
     expect(isNoteVisibleToStudent(assigned, 'stu_1')).toBe(true);
     expect(isNoteVisibleToStudent(assigned, 'stu_2')).toBe(true);
     expect(isNoteVisibleToStudent(assigned, 'stu_3')).toBe(false);
-    expect(getAssignmentSummary(assigned, STUDENTS).label).toBe('Ayesha +1');
+    expect(getAssignmentSummary(assigned, STUDENTS).label).toBe('8 red +1');
   });
 
-  it('does not leak selected notes with empty assignedStudentIds', () => {
-    const orphaned = makeNote({
-      noteVisibility: 'selected',
-      assignedStudentIds: [],
-    });
-    expect(isNoteVisibleToStudent(orphaned, 'stu_1')).toBe(false);
-    expect(getAssignmentSummary(orphaned, STUDENTS).label).toBe('No student');
-  });
-
-  it('counts assigned and shared active notes accurately per student', () => {
+  it('shows only the 1 assigned topic to 8 red out of 4 notes', () => {
     const notes: NoteMeta[] = [
-      makeNote({ id: 'a', noteVisibility: 'all' }),
-      makeNote({ id: 'b', noteVisibility: 'private' }),
-      makeNote({ id: 'c', noteVisibility: 'selected', assignedStudentIds: ['stu_1'] }),
-      makeNote({ id: 'd', noteVisibility: 'selected', assignedStudentIds: ['stu_2'] }),
+      makeNote({ id: 'n1', noteVisibility: 'all', assignedStudentIds: [] }),
+      makeNote({ id: 'n2', noteVisibility: 'private', assignedStudentIds: [] }),
+      makeNote({ id: 'n3' }),
       makeNote({
-        id: 'e',
+        id: 'n4',
+        title: 'Assigned Topic',
         noteVisibility: 'selected',
         assignedStudentIds: ['stu_1'],
-        deleted: true,
       }),
     ];
+
+    const visibleTo8Red = notes.filter((n) => isNoteVisibleToStudent(n, 'stu_1'));
+    expect(visibleTo8Red.map((n) => n.id)).toEqual(['n4']);
     expect(countNotesForStudent(notes, 'stu_1')).toEqual({
       assigned: 1,
-      shared: 1,
-      total: 2,
-    });
-    expect(countNotesForStudent(notes, 'stu_3')).toEqual({
-      assigned: 0,
-      shared: 1,
+      shared: 0,
       total: 1,
+    });
+    expect(countNotesForStudent(notes, 'stu_2')).toEqual({
+      assigned: 0,
+      shared: 0,
+      total: 0,
+    });
+  });
+
+  it('summarizes assignment labels accurately across all cases', () => {
+    const single = makeNote({
+      noteVisibility: 'selected',
+      assignedStudentIds: ['stu_1'],
+    });
+    const subset = makeNote({
+      noteVisibility: 'selected',
+      assignedStudentIds: ['stu_1', 'stu_2'],
+    });
+    const everyone = makeNote({
+      noteVisibility: 'selected',
+      assignedStudentIds: ['stu_1', 'stu_2', 'stu_3'],
+    });
+    const staleOnly = makeNote({
+      noteVisibility: 'selected',
+      assignedStudentIds: ['deleted_student'],
+    });
+
+    expect(getAssignmentSummary(single, STUDENTS).label).toBe('8 red');
+    expect(getAssignmentSummary(subset, STUDENTS).label).toBe('8 red +1');
+    expect(getAssignmentSummary(everyone, STUDENTS).label).toBe('All students');
+    expect(getAssignmentSummary(staleOnly, STUDENTS)).toEqual({
+      mode: 'private',
+      label: 'Teacher only',
+      validIds: [],
+      names: [],
     });
   });
 });

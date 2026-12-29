@@ -178,11 +178,35 @@ export function App() {
     }, 2400);
   }, []);
 
+  // Strict note visibility: students only see notes explicitly assigned to them
+  const visibleNotes = useMemo(() => {
+    if (isStudent && activeStudent) {
+      return metas.filter(
+        (m) => !m.deleted && isNoteVisibleToStudent(m, activeStudent.id),
+      );
+    }
+    return metas;
+  }, [metas, isStudent, activeStudent]);
+
+  const visibleNoteIds = useMemo(
+    () => new Set(visibleNotes.map((n) => n.id)),
+    [visibleNotes],
+  );
+
+  const displayedNote = isStudent
+    ? activeNote && visibleNoteIds.has(activeNote.id)
+      ? activeNote
+      : null
+    : activeNote;
+
   const refreshDueCards = useCallback(async () => {
     const all = await listStudyCards();
     const now = Date.now();
-    setDueCardsCount(all.filter((c) => c.nextReviewAt <= now).length);
-  }, []);
+    const scoped = isStudent
+      ? all.filter((c) => visibleNoteIds.has(c.noteId))
+      : all;
+    setDueCardsCount(scoped.filter((c) => c.nextReviewAt <= now).length);
+  }, [isStudent, visibleNoteIds]);
 
   useEffect(() => {
     void refreshDueCards();
@@ -272,16 +296,6 @@ export function App() {
     }
   });
 
-  // Strict note visibility: students only see notes assigned to them or shared with All students
-  const visibleNotes = useMemo(() => {
-    if (isStudent && activeStudent) {
-      return metas.filter(
-        (m) => !m.deleted && isNoteVisibleToStudent(m, activeStudent.id),
-      );
-    }
-    return metas;
-  }, [metas, isStudent, activeStudent]);
-
   // Ensure students never remain viewing a note they aren't allowed to see
   useEffect(() => {
     if (loading || !isStudent) return;
@@ -344,42 +358,43 @@ export function App() {
   }, [visibleNotes, activeNoteId]);
 
   const activeFolderName = useMemo(() => {
-    if (!activeNote?.folderId) return null;
-    return folders.find((f) => f.id === activeNote.folderId)?.name ?? null;
-  }, [activeNote, folders]);
+    if (!displayedNote?.folderId) return null;
+    return folders.find((f) => f.id === displayedNote.folderId)?.name ?? null;
+  }, [displayedNote, folders]);
 
   const handleSelectNote = useCallback(
     (id: string) => {
+      if (isStudent && !visibleNoteIds.has(id)) return;
       editorRef.current?.flushSave();
       setActiveNoteId(id);
       setMobileEditorOpen(true);
     },
-    [setActiveNoteId],
+    [isStudent, visibleNoteIds, setActiveNoteId],
   );
 
   const handleExportMarkdown = useCallback(async () => {
-    if (!activeNote) return;
-    const md = await htmlToMarkdown(activeNote.content);
-    const full = `# ${activeNote.title || 'Untitled'}\n\n${md}`;
+    if (!displayedNote) return;
+    const md = await htmlToMarkdown(displayedNote.content);
+    const full = `# ${displayedNote.title || 'Untitled'}\n\n${md}`;
     const blob = new Blob([full], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${(activeNote.title || 'note').replace(/[^a-z0-9-_]+/gi, '_')}.md`;
+    a.download = `${(displayedNote.title || 'note').replace(/[^a-z0-9-_]+/gi, '_')}.md`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
     showToast('Exported Markdown file');
-  }, [activeNote, showToast]);
+  }, [displayedNote, showToast]);
 
   const handleCopyMarkdown = useCallback(async () => {
-    if (!activeNote) return;
-    const md = await htmlToMarkdown(activeNote.content);
-    const full = `# ${activeNote.title || 'Untitled'}\n\n${md}`;
+    if (!displayedNote) return;
+    const md = await htmlToMarkdown(displayedNote.content);
+    const full = `# ${displayedNote.title || 'Untitled'}\n\n${md}`;
     await navigator.clipboard?.writeText(full);
     showToast('Copied Markdown to clipboard');
-  }, [activeNote, showToast]);
+  }, [displayedNote, showToast]);
 
   const handleAskAi = useCallback((selected: string) => {
     setAiSelection(selected);
@@ -388,28 +403,28 @@ export function App() {
 
   const handleInsertFromAi = useCallback(
     async (html: string) => {
-      if (isStudent || !activeNote) return;
+      if (isStudent || !displayedNote) return;
       // Save local revision snapshot before AI insertion
-      await snapshotNote(activeNote.id, 'ai-insert');
+      await snapshotNote(displayedNote.id, 'ai-insert');
       editorRef.current?.insertHtml(html);
       showToast('Inserted AI reply (snapshot saved)');
     },
-    [isStudent, activeNote, snapshotNote, showToast],
+    [isStudent, displayedNote, snapshotNote, showToast],
   );
 
   const handleRestoreRevision = useCallback(
     (rev: NoteRevision) => {
-      if (isStudent || !activeNote) return;
-      void editNote(activeNote.id, {
+      if (isStudent || !displayedNote) return;
+      void editNote(displayedNote.id, {
         title: rev.title,
         content: rev.content,
       });
       showToast('Restored revision snapshot');
     },
-    [isStudent, activeNote, editNote, showToast],
+    [isStudent, displayedNote, editNote, showToast],
   );
 
-  const isRtlTitle = activeNote ? containsRtlScript(activeNote.title) : false;
+  const isRtlTitle = displayedNote ? containsRtlScript(displayedNote.title) : false;
 
   return (
     <div
@@ -505,6 +520,7 @@ export function App() {
             <FolderGrid
               folders={folders}
               notes={visibleNotes}
+              readOnly={isStudent}
               onSelectFilter={(f) => {
                 setActiveFilter(f);
                 setMobileTab('notes');
@@ -532,7 +548,7 @@ export function App() {
           <div className="glass-panel flex flex-1 items-center justify-center text-xs text-[var(--text-muted)] md:rounded-2xl">
             Loading your study vault…
           </div>
-        ) : !activeNote ? (
+        ) : !displayedNote ? (
           <div className="glass-panel flex flex-1 flex-col items-center justify-center p-8 text-center md:rounded-2xl">
             <h2 className="font-editorial text-2xl font-bold text-[var(--text-heading)]">
               {isStudent
@@ -594,16 +610,16 @@ export function App() {
 
                     {/* Subject Selector Pill */}
                     {isStudent ? (
-                      activeNote.subject && (
+                      displayedNote.subject && (
                         <span className="glass-pill inline-flex h-7 items-center rounded-full px-3 text-[11px] font-medium text-[var(--text-primary)]">
-                          {activeNote.subject}
+                          {displayedNote.subject}
                         </span>
                       )
                     ) : (
                       <SubjectSelector
-                        value={activeNote.subject}
+                        value={displayedNote.subject}
                         onChange={(subject) =>
-                          void editNote(activeNote.id, { subject })
+                          void editNote(displayedNote.id, { subject })
                         }
                       />
                     )}
@@ -613,9 +629,9 @@ export function App() {
                       <label className="glass-pill hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-[var(--text-muted)] sm:inline-flex">
                         <FolderIcon className="h-3 w-3" />
                         <select
-                          value={activeNote.folderId ?? ''}
+                          value={displayedNote.folderId ?? ''}
                           onChange={(e) =>
-                            void editNote(activeNote.id, {
+                            void editNote(displayedNote.id, {
                               folderId: e.target.value || null,
                             })
                           }
@@ -635,11 +651,11 @@ export function App() {
                     {/* Student Assignment Selector (teacher only) */}
                     {!isStudent && (
                       <StudentAssignmentSelector
-                        noteVisibility={activeNote.noteVisibility}
-                        assignedStudentIds={activeNote.assignedStudentIds}
+                        noteVisibility={displayedNote.noteVisibility}
+                        assignedStudentIds={displayedNote.assignedStudentIds}
                         students={students}
                         onChange={(patch) =>
-                          void editNote(activeNote.id, patch)
+                          void editNote(displayedNote.id, patch)
                         }
                         onAddStudent={addStudent}
                       />
@@ -715,7 +731,7 @@ export function App() {
                       onAdjustFontScale={adjustFontScale}
                       onOpenRevisions={() => setRevisionsOpen(true)}
                       onToggleFullscreen={() => setFullscreen((v) => !v)}
-                      onArchiveNote={() => void archiveNote(activeNote.id)}
+                      onArchiveNote={() => void archiveNote(displayedNote.id)}
                     />
                   </div>
                 </header>
@@ -728,11 +744,11 @@ export function App() {
                     {/* Editable Note Title */}
                     <input
                       type="text"
-                      value={activeNote.title}
+                      value={displayedNote.title}
                       readOnly={fullscreen || isStudent}
                       dir={isRtlTitle ? 'rtl' : 'auto'}
                       onChange={(e) =>
-                        void editNote(activeNote.id, { title: e.target.value })
+                        void editNote(displayedNote.id, { title: e.target.value })
                       }
                       placeholder="Untitled Note"
                       className={`mb-3 w-full bg-transparent text-2xl font-bold tracking-tight text-[var(--text-heading)] outline-none placeholder:text-[var(--text-muted)]/50 sm:text-3xl ${
@@ -747,7 +763,7 @@ export function App() {
                           <div
                             className="ProseMirror"
                             dangerouslySetInnerHTML={{
-                              __html: activeNote.content || '<p></p>',
+                              __html: displayedNote.content || '<p></p>',
                             }}
                           />
                         </div>
@@ -755,15 +771,15 @@ export function App() {
                     >
                       <RichTextEditor
                         ref={editorRef}
-                        noteId={activeNote.id}
-                        content={activeNote.content}
+                        noteId={displayedNote.id}
+                        content={displayedNote.content}
                         readOnly={fullscreen || isStudent}
                         fullscreen={fullscreen}
                         appearance={appearance}
                         allNotes={visibleNotes}
                         onSave={({ content, plainText }) =>
                           void editNote(
-                            activeNote.id,
+                            displayedNote.id,
                             { content, plainText },
                             { saveAutoRevision: true },
                           )
@@ -825,11 +841,11 @@ export function App() {
               {!fullscreen && (
                 <footer className="no-print flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-4 py-1.5 text-[11px] text-[var(--text-muted)] backdrop-blur-md">
                   <div className="flex items-center gap-3">
-                    <span>{activeNote.wordCount} words</span>
+                    <span>{displayedNote.wordCount} words</span>
                     <span className="inline-flex items-center gap-1">
                       <Clock className="h-3 w-3" />
-                      {activeNote.readingTime} min read ·{' '}
-                      {activeNote.readingTime * 3} min study
+                      {displayedNote.readingTime} min read ·{' '}
+                      {displayedNote.readingTime * 3} min study
                     </span>
                     {backlinks.length > 0 && (
                       <span>{backlinks.length} backlinks</span>
@@ -837,9 +853,9 @@ export function App() {
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span>Updated {formatRelativeTime(activeNote.updatedAt)}</span>
+                    <span>Updated {formatRelativeTime(displayedNote.updatedAt)}</span>
                     <span className="inline-flex items-center gap-1">
-                      {activeNote.synced ? (
+                      {displayedNote.synced ? (
                         <>
                           <Cloud className="h-3 w-3 text-emerald-500" />
                           Synced
@@ -861,12 +877,12 @@ export function App() {
               {!fullscreen && aiOpen && (
                 <StudyAssistant
                   open={aiOpen}
-                  noteId={activeNote.id}
+                  noteId={displayedNote.id}
                   context={{
-                    noteTitle: activeNote.title,
+                    noteTitle: displayedNote.title,
                     folderName: activeFolderName,
-                    subject: activeNote.subject,
-                    notePlainText: activeNote.plainText,
+                    subject: displayedNote.subject,
+                    notePlainText: displayedNote.plainText,
                     selection: aiSelection,
                   }}
                   initialSelection={aiSelection}
@@ -988,19 +1004,20 @@ export function App() {
         {studyDeckOpen && (
           <StudyDeckModal
             open={studyDeckOpen}
-            activeNoteId={activeNoteId}
+            activeNoteId={displayedNote?.id ?? null}
+            allowedNoteIds={isStudent ? visibleNoteIds : undefined}
             onClose={() => setStudyDeckOpen(false)}
             onCardsChanged={() => void refreshDueCards()}
           />
         )}
 
-        {revisionsOpen && activeNote && (
+        {revisionsOpen && displayedNote && (
           <RevisionHistoryModal
             open={revisionsOpen}
-            noteId={activeNote.id}
+            noteId={displayedNote.id}
             onClose={() => setRevisionsOpen(false)}
             onRestore={handleRestoreRevision}
-            onCreateSnapshot={() => snapshotNote(activeNote.id, 'manual')}
+            onCreateSnapshot={() => snapshotNote(displayedNote.id, 'manual')}
           />
         )}
 

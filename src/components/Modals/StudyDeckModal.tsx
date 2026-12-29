@@ -17,6 +17,7 @@ import type { StudyCard } from '../../types/note';
 interface StudyDeckModalProps {
   open: boolean;
   activeNoteId: string | null;
+  allowedNoteIds?: Set<string>;
   onClose: () => void;
   onCardsChanged: () => void;
 }
@@ -24,6 +25,7 @@ interface StudyDeckModalProps {
 export function StudyDeckModal({
   open,
   activeNoteId,
+  allowedNoteIds,
   onClose,
   onCardsChanged,
 }: StudyDeckModalProps) {
@@ -35,8 +37,10 @@ export function StudyDeckModal({
 
   const load = useCallback(async () => {
     const all = await listStudyCards();
-    setCards(all);
-  }, []);
+    setCards(
+      allowedNoteIds ? all.filter((c) => allowedNoteIds.has(c.noteId)) : all,
+    );
+  }, [allowedNoteIds]);
 
   useEffect(() => {
     if (open) {

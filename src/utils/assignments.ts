@@ -5,22 +5,17 @@ export function getEffectiveVisibility(
   note: Pick<NoteMeta, 'noteVisibility' | 'assignedStudentIds'>,
 ): NoteVisibility {
   if (note.noteVisibility === 'private') return 'private';
-  if (note.noteVisibility === 'selected') return 'selected';
-  if (note.noteVisibility === 'all') return 'all';
-  // Backwards compatibility: if assignedStudentIds has entries without explicit visibility
   if (note.assignedStudentIds && note.assignedStudentIds.length > 0) {
     return 'selected';
   }
-  return 'all';
+  return 'private';
 }
 
 export function isNoteVisibleToStudent(
   note: Pick<NoteMeta, 'noteVisibility' | 'assignedStudentIds'>,
   studentId: string,
 ): boolean {
-  const mode = getEffectiveVisibility(note);
-  if (mode === 'private') return false;
-  if (mode === 'all') return true;
+  if (note.noteVisibility === 'private') return false;
   return Boolean(note.assignedStudentIds?.includes(studentId));
 }
 
@@ -28,12 +23,8 @@ export function getAssignmentSummary(
   note: Pick<NoteMeta, 'noteVisibility' | 'assignedStudentIds'>,
   students: StudentProfile[],
 ): { mode: NoteVisibility; label: string; validIds: string[]; names: string[] } {
-  const mode = getEffectiveVisibility(note);
-  if (mode === 'private') {
-    return { mode, label: 'Teacher only', validIds: [], names: [] };
-  }
-  if (mode === 'all') {
-    return { mode, label: 'All students', validIds: [], names: [] };
+  if (note.noteVisibility === 'private') {
+    return { mode: 'private', label: 'Teacher only', validIds: [], names: [] };
   }
 
   const studentMap = new Map(students.map((s) => [s.id, s.name]));
@@ -41,11 +32,14 @@ export function getAssignmentSummary(
   const validIds = ids.filter((id) => studentMap.has(id));
   const names = validIds.map((id) => studentMap.get(id)!);
 
-  if (names.length === 0) {
-    return { mode: 'selected', label: 'No student', validIds: [], names: [] };
+  if (validIds.length === 0) {
+    return { mode: 'private', label: 'Teacher only', validIds: [], names: [] };
   }
   if (names.length === 1) {
     return { mode: 'selected', label: names[0], validIds, names };
+  }
+  if (students.length > 1 && names.length === students.length) {
+    return { mode: 'selected', label: 'All students', validIds, names };
   }
   return {
     mode: 'selected',
@@ -60,15 +54,11 @@ export function countNotesForStudent(
   studentId: string,
 ): { assigned: number; shared: number; total: number } {
   let assigned = 0;
-  let shared = 0;
   for (const n of notes) {
     if (n.deleted) continue;
-    const mode = getEffectiveVisibility(n);
-    if (mode === 'selected' && n.assignedStudentIds?.includes(studentId)) {
+    if (isNoteVisibleToStudent(n, studentId)) {
       assigned++;
-    } else if (mode === 'all') {
-      shared++;
     }
   }
-  return { assigned, shared, total: assigned + shared };
+  return { assigned, shared: 0, total: assigned };
 }

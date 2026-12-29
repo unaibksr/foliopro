@@ -208,7 +208,7 @@ export function ManageStudentsModal({
                             {student.name}
                           </div>
                           <div className="text-[10.5px] text-[var(--text-muted)]">
-                            {counts.assigned} assigned · {counts.shared} shared
+                            {counts.assigned} {counts.assigned === 1 ? 'note' : 'notes'} assigned
                           </div>
                         </div>
                       </div>

@@ -367,7 +367,11 @@ export async function createNote(
     snippet: buildSnippet(plainText),
     folderId: partial.folderId ?? null,
     subject: partial.subject ?? null,
-    noteVisibility: partial.noteVisibility ?? 'all',
+    noteVisibility:
+      partial.noteVisibility ??
+      (partial.assignedStudentIds && partial.assignedStudentIds.length > 0
+        ? 'selected'
+        : 'private'),
     assignedStudentIds: partial.assignedStudentIds ?? [],
     pinned: partial.pinned ?? false,
     tags: partial.tags ?? [],
@@ -496,9 +500,9 @@ export async function removeStudentFromAllNotes(studentId: string): Promise<void
   for (const meta of all) {
     if (!meta.assignedStudentIds?.includes(studentId)) continue;
     const nextIds = meta.assignedStudentIds.filter((id) => id !== studentId);
-    // Preserve 'selected' visibility so notes exclusive to this student stay safe
+    // Keep unassigned notes private; never fall back to 'all'
     const nextVisibility: NoteVisibility =
-      meta.noteVisibility ?? (meta.assignedStudentIds.length > 0 ? 'selected' : 'all');
+      nextIds.length === 0 ? 'private' : 'selected';
     await store.put({
       ...meta,
       noteVisibility: nextVisibility,
@@ -677,6 +681,8 @@ export async function applyRemoteNoteWithConflictCheck(
     snippet: buildSnippet(plainText),
     folderId: remote.folderId,
     subject: remote.subject ?? null,
+    noteVisibility: existing?.noteVisibility ?? 'private',
+    assignedStudentIds: existing?.assignedStudentIds ?? [],
     pinned: remote.pinned,
     tags: remote.tags ?? [],
     links: extractWikiLinkIds(remote.content),

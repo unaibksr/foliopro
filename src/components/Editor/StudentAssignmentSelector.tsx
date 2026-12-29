@@ -100,9 +100,7 @@ export function StudentAssignmentSelector({
         title={
           summary.mode === 'selected' && summary.names.length > 0
             ? `Assigned to: ${summary.names.join(', ')}`
-            : summary.mode === 'private'
-              ? 'Hidden from students (Teacher only)'
-              : 'Visible to all students'
+            : 'Teacher only — hidden from students until assigned'
         }
         aria-label="Assign note to students"
         aria-expanded={open}
@@ -129,23 +127,6 @@ export function StudentAssignmentSelector({
             <button
               type="button"
               onClick={() => {
-                onChange({ noteVisibility: 'all', assignedStudentIds: [] });
-                setOpen(false);
-              }}
-              className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <Users className="h-3.5 w-3.5 text-[var(--accent)]" />
-                <span>All students</span>
-              </span>
-              {summary.mode === 'all' && (
-                <Check className="h-3.5 w-3.5 text-[var(--accent)]" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
                 onChange({ noteVisibility: 'private', assignedStudentIds: [] });
                 setOpen(false);
               }}
@@ -153,12 +134,35 @@ export function StudentAssignmentSelector({
             >
               <span className="flex items-center gap-2">
                 <Lock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                <span>Teacher only (private)</span>
+                <span>Teacher only (unassigned)</span>
               </span>
               {summary.mode === 'private' && (
                 <Check className="h-3.5 w-3.5 text-[var(--accent)]" />
               )}
             </button>
+
+            {students.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange({
+                    noteVisibility: 'selected',
+                    assignedStudentIds: students.map((s) => s.id),
+                  });
+                  setOpen(false);
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Users className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>Assign to all students</span>
+                </span>
+                {summary.mode === 'selected' &&
+                  selectedSet.size === students.length && (
+                    <Check className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  )}
+              </button>
+            )}
           </div>
 
           <div className="my-2 h-px bg-[var(--border-subtle)]" />
