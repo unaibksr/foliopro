@@ -61,7 +61,7 @@ export function EditorToolbar({
   return (
     <>
       <div
-        className="no-print mb-4 flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full glass-pill px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:static"
+        className="no-print mx-auto mb-4 flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full glass-pill px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:static"
         style={
           keyboardOffset > 0
             ? {

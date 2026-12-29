@@ -27,7 +27,7 @@ export function PWAUpdateToast() {
   return (
     <div
       role="status"
-      className="glass-popover no-print fixed bottom-24 right-4 z-50 flex items-center gap-3 rounded-2xl px-4 py-2.5 text-xs md:bottom-5"
+      className="glass-popover no-print fixed inset-x-3 bottom-24 z-50 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs md:inset-x-auto md:bottom-5 md:right-4"
     >
       <span className="text-[var(--text-heading)] font-medium">
         Update available — Refresh when ready

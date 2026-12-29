@@ -21,7 +21,7 @@ export function OutlinePopover({ headings, onJump }: OutlinePopoverProps) {
   }, [open]);
 
   return (
-    <div ref={ref} className="relative no-print">
+    <div ref={ref} className="md:relative no-print">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -37,7 +37,7 @@ export function OutlinePopover({ headings, onJump }: OutlinePopoverProps) {
       </button>
 
       {open && (
-        <div className="glass-popover absolute right-0 top-10 z-50 w-64 max-h-80 overflow-y-auto rounded-2xl p-2">
+        <div className="glass-popover absolute inset-x-3 top-full z-50 mx-auto mt-1.5 max-h-80 max-w-xs overflow-y-auto rounded-2xl p-2 md:inset-x-auto md:right-0 md:top-10 md:mx-0 md:mt-0 md:w-64">
           <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Outline (H1–H3)
           </div>

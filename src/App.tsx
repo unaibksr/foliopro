@@ -100,6 +100,7 @@ export function App() {
   const {
     appearance,
     toggleTheme,
+    setTheme,
     setFontFamily,
     adjustFontScale,
     toggleStudyHighlight,
@@ -540,7 +541,7 @@ export function App() {
 
       {/* Mobile List / Subject Grid View (when editor is not stacked on top) */}
       {!mobileEditorOpen && (
-        <div className="flex h-full w-full flex-col pb-16 md:hidden">
+        <div className="flex h-full w-full flex-col md:hidden">
           {mobileTab === 'notes' ? (
             <Sidebar
               notes={filteredNotes}
@@ -688,27 +689,103 @@ export function App() {
             >
               {/* Editor Header */}
               {!fullscreen && (
-                <header className="no-print relative z-30 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-3 py-2 pt-safe backdrop-blur-xl sm:px-5">
-                  <div className="flex min-w-0 items-center gap-2">
+                <header className="no-print relative z-30 flex flex-col gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl md:flex-row md:items-center md:justify-between md:gap-2 md:px-5 md:py-2">
+                  {/* Action Bar Wrapper (Top row on mobile with centered controls, right side on desktop) */}
+                  <div className="order-1 grid grid-cols-[2.25rem_1fr_2.25rem] items-center gap-1.5 md:order-2 md:flex md:shrink-0 md:items-center md:gap-1.5">
                     {/* Mobile Back Button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFullscreen(false);
-                        setMobileEditorOpen(false);
-                      }}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:hidden cursor-pointer"
-                      aria-label="Back to notes"
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center justify-start md:hidden">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFullscreen(false);
+                          setMobileEditorOpen(false);
+                        }}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                        aria-label="Back to notes"
+                      >
+                        <ArrowLeft className="h-4 w-4" />
+                      </button>
+                    </div>
 
+                    {/* Center Action Controls: Fullscreen, Outline, Docked AI Trigger */}
+                    <div className="flex items-center justify-center gap-2 md:gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAiOpen(false);
+                          setFullscreen(true);
+                        }}
+                        className="glass-pill inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-heading)] transition-all cursor-pointer sm:w-auto sm:px-3"
+                        title="Enter fullscreen reading mode (hides all editing tools)"
+                        aria-label="Fullscreen"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Fullscreen</span>
+                      </button>
+
+                      <OutlinePopover
+                        headings={headings}
+                        onJump={(pos) => editorRef.current?.scrollToPos(pos)}
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => setAiOpen((v) => !v)}
+                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer sm:w-auto sm:px-3 ${
+                          aiOpen
+                            ? 'glass-btn-accent'
+                            : 'glass-pill text-[var(--text-heading)]'
+                        }`}
+                        title="Toggle AI Study Assistant split-pane"
+                        aria-label="AI Tutor"
+                        aria-pressed={aiOpen}
+                      >
+                        <Sparkles
+                          className={`h-3.5 w-3.5 ${aiOpen ? 'text-white' : 'text-[var(--accent)]'}`}
+                        />
+                        <span className="hidden sm:inline">AI Tutor</span>
+                      </button>
+                    </div>
+
+                    {/* Document Menu (Right-aligned) */}
+                    <div className="flex items-center justify-end">
+                      <DocumentMenu
+                        appearance={appearance}
+                        fullscreen={fullscreen}
+                        readOnly={isStudent}
+                        onExportMarkdown={() => void handleExportMarkdown()}
+                        onCopyMarkdown={() => void handleCopyMarkdown()}
+                        onPrint={() => window.print()}
+                        onRenderMarkdown={() =>
+                          void editorRef.current?.renderMarkdownInPlace()
+                        }
+                        onToggleStudyHighlight={toggleStudyHighlight}
+                        onToggleColonHighlights={toggleColonHighlights}
+                        onToggleQuoteHighlights={toggleQuoteHighlights}
+                        onSetFontFamily={setFontFamily}
+                        onAdjustFontScale={adjustFontScale}
+                        onOpenRevisions={() => setRevisionsOpen(true)}
+                        onToggleFullscreen={() => {
+                          if (!fullscreen) {
+                            setAiOpen(false);
+                            setFullscreen(true);
+                          } else {
+                            setFullscreen(false);
+                          }
+                        }}
+                        onArchiveNote={() => void archiveNote(displayedNote.id)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Metadata Bar Wrapper (Centered sub-row on mobile, left side on desktop) */}
+                  <div className="order-2 flex min-w-0 flex-wrap items-center justify-center gap-1.5 border-t border-[var(--border-subtle)]/50 pt-1.5 md:order-1 md:flex-nowrap md:justify-start md:gap-2 md:border-t-0 md:pt-0">
                     {/* Desktop Expand Sidebar */}
                     {!sidebarOpen && (
                       <button
                         type="button"
                         onClick={() => setSidebarOpen(true)}
-                        className="hidden h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:inline-flex cursor-pointer"
+                        className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:inline-flex cursor-pointer"
                         title="Show sidebar"
                         aria-label="Show sidebar"
                       >
@@ -765,72 +842,6 @@ export function App() {
                         </span>
                       </button>
                     )}
-                  </div>
-
-                  {/* Right Header Controls: Fullscreen, Outline, Docked AI Trigger, Document Menu */}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAiOpen(false);
-                        setFullscreen(true);
-                      }}
-                      className="glass-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-heading)] transition-all cursor-pointer"
-                      title="Enter fullscreen reading mode (hides all editing tools)"
-                      aria-label="Fullscreen"
-                    >
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Fullscreen</span>
-                    </button>
-
-                    <OutlinePopover
-                      headings={headings}
-                      onJump={(pos) => editorRef.current?.scrollToPos(pos)}
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => setAiOpen((v) => !v)}
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all cursor-pointer ${
-                        aiOpen
-                          ? 'glass-btn-accent'
-                          : 'glass-pill text-[var(--text-heading)]'
-                      }`}
-                      title="Toggle AI Study Assistant split-pane"
-                      aria-pressed={aiOpen}
-                    >
-                      <Sparkles
-                        className={`h-3.5 w-3.5 ${aiOpen ? 'text-white' : 'text-[var(--accent)]'}`}
-                      />
-                      <span className="hidden sm:inline">AI Tutor</span>
-                    </button>
-
-                    <DocumentMenu
-                      appearance={appearance}
-                      fullscreen={fullscreen}
-                      readOnly={isStudent}
-                      onExportMarkdown={() => void handleExportMarkdown()}
-                      onCopyMarkdown={() => void handleCopyMarkdown()}
-                      onPrint={() => window.print()}
-                      onRenderMarkdown={() =>
-                        void editorRef.current?.renderMarkdownInPlace()
-                      }
-                      onToggleStudyHighlight={toggleStudyHighlight}
-                      onToggleColonHighlights={toggleColonHighlights}
-                      onToggleQuoteHighlights={toggleQuoteHighlights}
-                      onSetFontFamily={setFontFamily}
-                      onAdjustFontScale={adjustFontScale}
-                      onOpenRevisions={() => setRevisionsOpen(true)}
-                      onToggleFullscreen={() => {
-                        if (!fullscreen) {
-                          setAiOpen(false);
-                          setFullscreen(true);
-                        } else {
-                          setFullscreen(false);
-                        }
-                      }}
-                      onArchiveNote={() => void archiveNote(displayedNote.id)}
-                    />
                   </div>
                 </header>
               )}
@@ -956,7 +967,7 @@ export function App() {
 
               {/* Minimalist Frosted Note Footer */}
               {!fullscreen && (
-                <footer className="no-print flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-4 py-1.5 text-[11px] text-[var(--text-muted)] backdrop-blur-md">
+                <footer className="no-print pb-safe flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-4 py-1.5 text-[11px] text-[var(--text-muted)] backdrop-blur-md">
                   <div className="flex items-center gap-3">
                     <span>{displayedNote.wordCount} words</span>
                     <span className="inline-flex items-center gap-1">
@@ -1028,7 +1039,7 @@ export function App() {
 
       {/* Conflict Copy Toast with Compare Button */}
       {conflicts.length > 0 && !activeConflict && (
-        <div className="glass-popover no-print fixed bottom-24 left-4 z-50 flex items-center gap-3 rounded-2xl px-4 py-2.5 text-xs md:bottom-5">
+        <div className="glass-popover no-print fixed inset-x-3 bottom-24 z-50 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs md:inset-x-auto md:bottom-5 md:left-4">
           <GitCompare className="h-4 w-4 text-amber-500" />
           <span className="text-[var(--text-heading)]">
             Conflict copy created for <strong>{conflicts[0].title}</strong>
@@ -1053,9 +1064,9 @@ export function App() {
 
       {/* Ephemeral Action Toast */}
       {toastMsg && (
-        <div className="glass-popover no-print fixed bottom-14 left-1/2 z-50 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[var(--text-heading)] md:bottom-12">
-          <Check className="h-3.5 w-3.5 text-emerald-500" />
-          {toastMsg}
+        <div className="glass-popover no-print fixed bottom-24 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[var(--text-heading)] md:bottom-12">
+          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+          <span className="truncate">{toastMsg}</span>
         </div>
       )}
 
@@ -1100,6 +1111,14 @@ export function App() {
             role={role}
             activeStudent={activeStudent}
             students={students}
+            theme={appearance.theme}
+            fontFamily={appearance.fontFamily}
+            fontScale={appearance.fontScale}
+            studyHighlightTheme={appearance.studyHighlightTheme}
+            onSetTheme={setTheme}
+            onSetFontFamily={setFontFamily}
+            onAdjustFontScale={adjustFontScale}
+            onToggleStudyHighlight={toggleStudyHighlight}
             onAddStudent={addStudent}
             onRenameStudent={renameStudent}
             onRemoveStudent={handleRemoveStudent}

@@ -42,7 +42,7 @@ export function SubjectSelector({
   const color = getSubjectColor(value);
 
   return (
-    <div ref={ref} className="relative no-print">
+    <div ref={ref} className="md:relative no-print">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -65,7 +65,7 @@ export function SubjectSelector({
       </button>
 
       {open && (
-        <div className="glass-popover absolute left-0 top-9 z-50 w-56 rounded-2xl p-2">
+        <div className="glass-popover absolute inset-x-3 top-full z-50 mx-auto mt-1.5 max-w-xs rounded-2xl p-2 md:inset-x-auto md:left-0 md:top-9 md:mx-0 md:mt-0 md:w-56">
           <div className="mb-1.5 flex items-center justify-between px-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Assign Subject

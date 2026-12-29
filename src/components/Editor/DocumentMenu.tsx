@@ -96,7 +96,7 @@ export function DocumentMenu({
       </button>
 
       {open && (
-        <div className="glass-popover absolute right-0 top-10 z-50 w-64 rounded-2xl p-2">
+        <div className="glass-popover absolute right-0 top-10 z-50 max-h-[75dvh] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl p-2">
           {/* Font Family & Scale */}
           <div className="px-2 py-1.5">
             <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">

@@ -105,6 +105,10 @@ export function useAppearance() {
     setPrefs((p) => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }));
   }, []);
 
+  const setTheme = useCallback((theme: ThemeMode) => {
+    setPrefs((p) => ({ ...p, theme }));
+  }, []);
+
   const setFontFamily = useCallback((fontFamily: EditorFontFamily) => {
     if (fontFamily === 'urdu') ensureRtlFontsLoaded();
     setPrefs((p) => ({ ...p, fontFamily }));
@@ -135,6 +139,7 @@ export function useAppearance() {
   return {
     appearance: prefs,
     toggleTheme,
+    setTheme,
     setFontFamily,
     adjustFontScale,
     toggleStudyHighlight,

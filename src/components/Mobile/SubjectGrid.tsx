@@ -45,17 +45,20 @@ export function SubjectGrid({
   );
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto p-4 pb-24">
-      <h2 className="font-editorial text-xl font-bold text-[var(--text-heading)]">
-        Subjects
-      </h2>
-      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-        {readOnly
-          ? 'Browse your assigned notes by subject.'
-          : 'Organize your notes by subject or add a custom subject.'}
-      </p>
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] text-center backdrop-blur-xl">
+        <h2 className="font-editorial text-[18.5px] font-bold tracking-tight text-[var(--text-heading)]">
+          Subjects
+        </h2>
+        <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+          {readOnly
+            ? 'Browse your assigned notes by subject.'
+            : 'Organize your notes by subject or add a custom subject.'}
+        </p>
+      </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-24">
+        <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={onSelectAll}
@@ -201,6 +204,7 @@ export function SubjectGrid({
           </button>
         </form>
       )}
+      </div>
     </div>
   );
 }

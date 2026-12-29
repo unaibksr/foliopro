@@ -166,8 +166,9 @@ export function Sidebar({
   return (
     <aside className="glass-panel no-print relative flex h-full w-full flex-col overflow-hidden md:rounded-2xl">
       {/* Centered Signature Brand Header */}
-      <div className="relative flex items-center justify-center border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] text-center backdrop-blur-xl">
-        <div className="flex items-baseline justify-center gap-2 leading-tight tracking-wide">
+      <div className="grid grid-cols-[2.25rem_1fr_2.25rem] items-center border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl md:flex md:items-center md:justify-center md:px-4">
+        <div className="md:hidden" aria-hidden="true" />
+        <div className="flex min-w-0 flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 text-center leading-tight tracking-wide">
           <span className="font-editorial text-[18.5px] font-bold tracking-tight text-[var(--text-heading)]">
             Folio<span className="text-[var(--accent)]">Pro</span>
           </span>
@@ -175,17 +176,19 @@ export function Sidebar({
             by Sir Unaib
           </span>
         </div>
-        {!readOnly && onOpenStudentsManager && (
-          <button
-            type="button"
-            onClick={onOpenStudentsManager}
-            className="absolute right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] md:hidden cursor-pointer"
-            title="Manage students"
-            aria-label="Manage students"
-          >
-            <Users className="h-4 w-4" />
-          </button>
-        )}
+        <div className="flex items-center justify-end md:hidden">
+          {!readOnly && onOpenStudentsManager && (
+            <button
+              type="button"
+              onClick={onOpenStudentsManager}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] cursor-pointer"
+              title="Manage students"
+              aria-label="Manage students"
+            >
+              <Users className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Subtle Active Filter Chip (only shown when filtered) */}
@@ -250,7 +253,7 @@ export function Sidebar({
       {/* Virtualized Note List — starts right below brand strip */}
       <div
         ref={listRef}
-        className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-20 md:pb-2"
+        className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-24 md:pb-2"
       >
         {notes.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-4 py-16 text-center">

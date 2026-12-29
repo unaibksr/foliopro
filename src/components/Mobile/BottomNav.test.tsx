@@ -195,4 +195,69 @@ describe('BottomNav, SubjectGrid, and Settings role switcher', () => {
     expect(onSelectTeacher).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('displays active Light/Dark and student color theme in Settings and allows switching theme', () => {
+    const onSetTheme = vi.fn();
+
+    render(
+      <VaultBackupModal
+        open={true}
+        userEmail={null}
+        role="student"
+        activeStudent={{ id: 'stu_8_red', name: '8 Red', theme: 'red', createdAt: 1 }}
+        students={STUDENTS}
+        theme="light"
+        onSetTheme={onSetTheme}
+        onAddStudent={vi.fn()}
+        onRenameStudent={vi.fn()}
+        onRemoveStudent={vi.fn()}
+        onSelectTeacher={vi.fn()}
+        onSelectStudent={vi.fn()}
+        onSwitchRole={vi.fn()}
+        onClose={vi.fn()}
+        onVaultImported={vi.fn()}
+      />,
+    );
+
+    const lightCard = screen.getByRole('button', { name: /Editorial Light/i });
+    const darkCard = screen.getByRole('button', { name: /AMOLED Dark/i });
+
+    expect(lightCard).toHaveAttribute('aria-pressed', 'true');
+    expect(darkCard).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Red Theme')).toBeInTheDocument();
+    expect(screen.getByText('Active for 8 Red')).toBeInTheDocument();
+
+    fireEvent.click(darkCard);
+    expect(onSetTheme).toHaveBeenCalledWith('dark');
+  });
+
+  it('switches to Sync & Backup tab in Settings and shows backup and sync sections', () => {
+    render(
+      <VaultBackupModal
+        open={true}
+        userEmail="teacher@example.com"
+        role="teacher"
+        activeStudent={null}
+        students={STUDENTS}
+        theme="dark"
+        onSetTheme={vi.fn()}
+        onAddStudent={vi.fn()}
+        onRenameStudent={vi.fn()}
+        onRemoveStudent={vi.fn()}
+        onSelectTeacher={vi.fn()}
+        onSelectStudent={vi.fn()}
+        onSwitchRole={vi.fn()}
+        onClose={vi.fn()}
+        onVaultImported={vi.fn()}
+      />,
+    );
+
+    const syncTab = screen.getByRole('tab', { name: /Sync & Backup/i });
+    fireEvent.click(syncTab);
+
+    expect(syncTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/Supabase Cloud Sync/i)).toBeInTheDocument();
+    expect(screen.getByText(/1-Click Vault Backup/i)).toBeInTheDocument();
+    expect(screen.getByText(/Optional Session AI Keys/i)).toBeInTheDocument();
+  });
 });
