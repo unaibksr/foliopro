@@ -44,6 +44,7 @@ import {
   SMART_DECORATIONS_KEY,
   SmartDecorations,
 } from './extensions/SmartDecorations';
+import { useReadingSelection, type CaretPoint } from '../../hooks/useReadingSelection';
 import { EditorToolbar } from './EditorToolbar';
 import { SlashCommandMenu } from './SlashCommandMenu';
 import { MathLinkDialog, type DialogMode } from './MathLinkDialog';
@@ -136,11 +137,7 @@ export const RichTextEditor = forwardRef<
     to: number;
     pos: { top: number; left: number };
   } | null>(null);
-  const [studySelection, setStudySelection] = useState<{
-    text: string;
-    top: number;
-    left: number;
-  } | null>(null);
+  const editorSurfaceRef = useRef<HTMLDivElement | null>(null);
 
   const handleEditMath = useCallback((payload: MathEditPayload) => {
     setDialogMode({
@@ -430,36 +427,40 @@ export const RichTextEditor = forwardRef<
     };
   }, [editor, flushSaveInternal]);
 
-  // Study Lock floating "Ask AI" pill on text selection
-  useEffect(() => {
-    if (!readOnly) {
-      setStudySelection(null);
-      return;
-    }
-    const onSelectionChange = () => {
-      const sel = window.getSelection();
-      const text = sel?.toString().trim() || '';
-      if (!sel || !text || sel.rangeCount === 0) {
-        setStudySelection(null);
-        return;
+  // Custom reading-mode selection (blocks native Copy / Select All; Ask AI only)
+  const fallbackResolver = useCallback(
+    (clientX: number, clientY: number): CaretPoint | null => {
+      if (!editor) return null;
+      const coords = editor.view.posAtCoords({ left: clientX, top: clientY });
+      if (!coords) return null;
+      try {
+        const dom = editor.view.domAtPos(coords.pos);
+        if (dom.node.nodeType === Node.TEXT_NODE) {
+          return { node: dom.node as Text, offset: dom.offset };
+        }
+        const walker = document.createTreeWalker(dom.node, NodeFilter.SHOW_TEXT);
+        const firstText = walker.nextNode();
+        if (firstText) {
+          return { node: firstText as Text, offset: 0 };
+        }
+      } catch {
+        return null;
       }
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) {
-        setStudySelection(null);
-        return;
-      }
-      setStudySelection({
-        text,
-        top: Math.max(12, rect.top - 42),
-        left: Math.min(
-          window.innerWidth - 130,
-          Math.max(12, rect.left + rect.width / 2 - 50),
-        ),
-      });
-    };
-    document.addEventListener('selectionchange', onSelectionChange);
-    return () => document.removeEventListener('selectionchange', onSelectionChange);
-  }, [readOnly]);
+      return null;
+    },
+    [editor],
+  );
+
+  const {
+    selection: readingSelection,
+    clearSelection: clearReadingSelection,
+    startHandleDrag,
+  } = useReadingSelection({
+    containerRef: editorSurfaceRef,
+    enabled: readOnly,
+    resetKey: `${noteId}:${readOnly ? 1 : 0}`,
+    fallbackResolver,
+  });
 
   useImperativeHandle(
     ref,
@@ -791,16 +792,26 @@ export const RichTextEditor = forwardRef<
         </BubbleMenu>
       )}
 
-      {/* Study Lock Floating Ask AI Pill */}
-      {readOnly && studySelection && (
+      {/* Study Lock Floating Ask AI Pill (only option on text selection) */}
+      {readOnly && readingSelection && readingSelection.pillVisible && (
         <button
           type="button"
-          onMouseDown={(e) => {
+          data-reading-selection-ui="true"
+          onPointerDown={(e) => {
             e.preventDefault();
-            onAskAi(studySelection.text);
-            setStudySelection(null);
+            e.stopPropagation();
           }}
-          style={{ top: studySelection.top, left: studySelection.left }}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const selected = readingSelection.text;
+            clearReadingSelection();
+            onAskAi(selected);
+          }}
+          style={{
+            top: readingSelection.pillPos.top,
+            left: readingSelection.pillPos.left,
+          }}
           className="glass-btn-accent fixed z-50 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer no-print"
         >
           <Sparkles className="h-3.5 w-3.5" />
@@ -809,7 +820,71 @@ export const RichTextEditor = forwardRef<
       )}
 
       {/* Main Editor Canvas */}
-      <div className={editorClasses}>
+      <div
+        ref={editorSurfaceRef}
+        className={`${editorClasses} relative`}
+        onContextMenu={(e) => {
+          if (readOnly) e.preventDefault();
+        }}
+      >
+        {readOnly && readingSelection && (
+          <>
+            {/* Custom Highlight Rects (immune to Safari ::highlight() user-select: none bug) */}
+            <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden no-print">
+              {readingSelection.rects.map((rect, idx) => (
+                <div
+                  key={`${idx}-${rect.top}-${rect.left}`}
+                  className="absolute rounded-[3px] bg-[var(--accent)]/25 dark:bg-[var(--accent)]/32"
+                  style={{
+                    top: rect.top,
+                    left: rect.left,
+                    width: rect.width,
+                    height: rect.height,
+                  }}
+                />
+              ))}
+            </div>
+
+            {/* Draggable Selection Start Handle */}
+            <button
+              type="button"
+              data-reading-selection-ui="true"
+              aria-label="Adjust selection start"
+              onPointerDown={(e) => startHandleDrag('start', e)}
+              className="absolute z-20 flex -translate-x-1/2 touch-none cursor-ew-resize flex-col items-center no-print"
+              style={{
+                top: readingSelection.startHandle.top,
+                left: readingSelection.startHandle.left,
+              }}
+            >
+              <span
+                className="block w-[2px] bg-[var(--accent)]"
+                style={{ height: readingSelection.startHandle.height }}
+              />
+              <span className="-mt-0.5 block h-3.5 w-3.5 rounded-full rounded-tr-none bg-[var(--accent)] shadow-sm ring-2 ring-white/80 dark:ring-black/70" />
+            </button>
+
+            {/* Draggable Selection End Handle */}
+            <button
+              type="button"
+              data-reading-selection-ui="true"
+              aria-label="Adjust selection end"
+              onPointerDown={(e) => startHandleDrag('end', e)}
+              className="absolute z-20 flex -translate-x-1/2 touch-none cursor-ew-resize flex-col items-center no-print"
+              style={{
+                top: readingSelection.endHandle.top,
+                left: readingSelection.endHandle.left,
+              }}
+            >
+              <span
+                className="block w-[2px] bg-[var(--accent)]"
+                style={{ height: readingSelection.endHandle.height }}
+              />
+              <span className="-mt-0.5 block h-3.5 w-3.5 rounded-full rounded-tl-none bg-[var(--accent)] shadow-sm ring-2 ring-white/80 dark:ring-black/70" />
+            </button>
+          </>
+        )}
+
         <EditorContent editor={editor} />
       </div>
 

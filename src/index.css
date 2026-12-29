@@ -555,6 +555,14 @@ body,
   transition: filter 160ms ease, background-color 160ms ease, color 160ms ease;
 }
 
+.folio-editor.study-lock-active,
+.folio-editor.study-lock-active .ProseMirror,
+.folio-editor.study-lock-active .ProseMirror * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .study-lock-active .folio-cloze:not([data-revealed="true"]) {
   cursor: pointer;
   background: var(--bg-secondary);

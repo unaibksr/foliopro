@@ -247,7 +247,7 @@ export function App() {
     } else {
       url.searchParams.delete('note');
     }
-    window.history.replaceState({}, '', url.toString());
+    window.history.replaceState(window.history.state, '', url.toString());
   }, [loading, activeFilter, selectedSubject, activeNoteId]);
 
   const handleCreateNote = useCallback(async () => {
@@ -291,14 +291,33 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [fullscreen, isStudent, handleCreateNote]);
 
-  // Mobile History API back button handler
-  useBackHandler(mobileEditorOpen, () => {
-    if (aiOpen) {
+  // Mobile History API back button handler (unwinds AI sheet -> fullscreen -> mobile editor)
+  const backStateRef = useRef({ aiOpen, fullscreen, mobileEditorOpen });
+  backStateRef.current = { aiOpen, fullscreen, mobileEditorOpen };
+  const backLayerDepth =
+    (mobileEditorOpen ? 1 : 0) + (fullscreen ? 1 : 0) + (aiOpen ? 1 : 0);
+
+  useBackHandler(backLayerDepth, () => {
+    if (backStateRef.current.aiOpen) {
+      backStateRef.current.aiOpen = false;
       setAiOpen(false);
-    } else {
+    } else if (backStateRef.current.fullscreen) {
+      backStateRef.current.fullscreen = false;
+      setFullscreen(false);
+    } else if (backStateRef.current.mobileEditorOpen) {
+      backStateRef.current.mobileEditorOpen = false;
+      backStateRef.current.fullscreen = false;
+      setFullscreen(false);
       setMobileEditorOpen(false);
     }
   });
+
+  // Never keep fullscreen active when no note is displayed
+  useEffect(() => {
+    if (!displayedNote && fullscreen) {
+      setFullscreen(false);
+    }
+  }, [displayedNote, fullscreen]);
 
   // Ensure students never remain viewing a note they aren't allowed to see
   useEffect(() => {
@@ -629,7 +648,7 @@ export function App() {
           <div className="flex min-h-0 flex-1 overflow-hidden md:gap-2.5">
             {/* Editor Frosted Glass Sheet */}
             <div
-              className={`glass-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
+              className={`glass-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
                 fullscreen ? 'rounded-none border-0' : 'md:rounded-2xl'
               }`}
             >
@@ -640,7 +659,10 @@ export function App() {
                     {/* Mobile Back Button */}
                     <button
                       type="button"
-                      onClick={() => setMobileEditorOpen(false)}
+                      onClick={() => {
+                        setFullscreen(false);
+                        setMobileEditorOpen(false);
+                      }}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:hidden cursor-pointer"
                       aria-label="Back to notes"
                     >
@@ -715,7 +737,10 @@ export function App() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setFullscreen(true)}
+                      onClick={() => {
+                        setAiOpen(false);
+                        setFullscreen(true);
+                      }}
                       className="glass-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-heading)] transition-all cursor-pointer"
                       title="Enter fullscreen reading mode (hides all editing tools)"
                       aria-label="Fullscreen"
@@ -762,7 +787,14 @@ export function App() {
                       onSetFontFamily={setFontFamily}
                       onAdjustFontScale={adjustFontScale}
                       onOpenRevisions={() => setRevisionsOpen(true)}
-                      onToggleFullscreen={() => setFullscreen((v) => !v)}
+                      onToggleFullscreen={() => {
+                        if (!fullscreen) {
+                          setAiOpen(false);
+                          setFullscreen(true);
+                        } else {
+                          setFullscreen(false);
+                        }
+                      }}
                       onArchiveNote={() => void archiveNote(displayedNote.id)}
                     />
                   </div>
@@ -773,25 +805,44 @@ export function App() {
               <div className="flex min-h-0 flex-1 overflow-hidden">
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   <div className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-10">
-                    {/* Editable Note Title */}
-                    <input
-                      type="text"
-                      value={displayedNote.title}
-                      readOnly={fullscreen || isStudent}
-                      dir={isRtlTitle ? 'rtl' : 'auto'}
-                      onChange={(e) =>
-                        void editNote(displayedNote.id, { title: e.target.value })
-                      }
-                      placeholder="Untitled Note"
-                      className={`mb-3 w-full bg-transparent text-2xl font-bold tracking-tight text-[var(--text-heading)] outline-none placeholder:text-[var(--text-muted)]/50 sm:text-3xl ${
-                        isRtlTitle ? 'font-rtl text-right' : 'font-editorial'
-                      }`}
-                    />
+                    {/* Note Title (h1 in read-only modes so mobile OS never shows Copy/Select All) */}
+                    {fullscreen || isStudent ? (
+                      <h1
+                        dir={isRtlTitle ? 'rtl' : 'auto'}
+                        onContextMenu={(e) => e.preventDefault()}
+                        style={{
+                          WebkitTouchCallout: 'none',
+                          WebkitUserSelect: 'none',
+                        }}
+                        className={`mb-3 w-full select-none text-2xl font-bold tracking-tight text-[var(--text-heading)] sm:text-3xl ${
+                          isRtlTitle ? 'font-rtl text-right' : 'font-editorial'
+                        }`}
+                      >
+                        {displayedNote.title || 'Untitled Note'}
+                      </h1>
+                    ) : (
+                      <input
+                        type="text"
+                        value={displayedNote.title}
+                        dir={isRtlTitle ? 'rtl' : 'auto'}
+                        onChange={(e) =>
+                          void editNote(displayedNote.id, { title: e.target.value })
+                        }
+                        placeholder="Untitled Note"
+                        className={`mb-3 w-full bg-transparent text-2xl font-bold tracking-tight text-[var(--text-heading)] outline-none placeholder:text-[var(--text-muted)]/50 sm:text-3xl ${
+                          isRtlTitle ? 'font-rtl text-right' : 'font-editorial'
+                        }`}
+                      />
+                    )}
 
                     {/* Rich Text Editor (lazy-loaded with instant static preview fallback) */}
                     <Suspense
                       fallback={
-                        <div className="folio-editor opacity-90">
+                        <div
+                          className={`folio-editor opacity-90 ${
+                            fullscreen || isStudent ? 'study-lock-active select-none' : ''
+                          }`}
+                        >
                           <div
                             className="ProseMirror"
                             dangerouslySetInnerHTML={{
@@ -902,11 +953,25 @@ export function App() {
                   </div>
                 </footer>
               )}
+              {/* Floating Exit Fullscreen Button scoped to editor sheet */}
+              {fullscreen && (
+                <button
+                  type="button"
+                  onClick={() => setFullscreen(false)}
+                  className={`glass-popover no-print absolute right-5 bottom-5 z-30 h-10 w-10 items-center justify-center rounded-full text-[var(--text-heading)] hover:bg-[var(--bg-hover)] transition-all cursor-pointer ${
+                    aiOpen ? 'hidden md:inline-flex' : 'inline-flex'
+                  }`}
+                  title="Exit fullscreen (Esc)"
+                  aria-label="Exit fullscreen"
+                >
+                  <Minimize2 className="h-4 w-4 text-[var(--accent)]" />
+                </button>
+              )}
             </div>
 
             {/* Docked Right Split-Pane (Desktop) / Bottom Sheet (Mobile) AI Study Assistant */}
             <Suspense fallback={null}>
-              {!fullscreen && aiOpen && (
+              {aiOpen && (
                 <StudyAssistant
                   open={aiOpen}
                   noteId={displayedNote.id}
@@ -926,19 +991,6 @@ export function App() {
           </div>
         )}
       </main>
-
-      {/* Floating Exit Fullscreen Button (bottom right) */}
-      {fullscreen && (
-        <button
-          type="button"
-          onClick={() => setFullscreen(false)}
-          className="glass-popover no-print fixed right-6 bottom-6 z-50 inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-heading)] hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
-          title="Exit fullscreen (Esc)"
-          aria-label="Exit fullscreen"
-        >
-          <Minimize2 className="h-4 w-4 text-[var(--accent)]" />
-        </button>
-      )}
 
       {/* Conflict Copy Toast with Compare Button */}
       {conflicts.length > 0 && !activeConflict && (
