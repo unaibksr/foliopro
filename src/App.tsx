@@ -533,7 +533,7 @@ export function App() {
             readOnly={isStudent}
             onSelectTab={setMobileTab}
             onNewNote={() => void handleCreateNote()}
-            onOpenSearch={() => setSearchOpen(true)}
+            onOpenSettings={() => setVaultOpen(true)}
           />
         </div>
       )}
@@ -986,10 +986,28 @@ export function App() {
             onAddStudent={addStudent}
             onRenameStudent={renameStudent}
             onRemoveStudent={handleRemoveStudent}
+            onSelectTeacher={() => {
+              setFullscreen(false);
+              setActiveFilter('all');
+              setSelectedStudentId(null);
+              setMobileEditorOpen(false);
+              selectTeacher();
+              showToast('Signed in as Teacher');
+            }}
+            onSelectStudent={(id) => {
+              setFullscreen(false);
+              setActiveFilter('all');
+              setSelectedStudentId(null);
+              setMobileEditorOpen(false);
+              selectStudent(id);
+              const student = students.find((s) => s.id === id);
+              if (student) showToast(`Viewing as ${student.name} (read-only)`);
+            }}
             onSwitchRole={() => {
               setFullscreen(false);
               setActiveFilter('all');
               setSelectedStudentId(null);
+              setMobileEditorOpen(false);
               switchRole();
             }}
             onClose={() => setVaultOpen(false)}

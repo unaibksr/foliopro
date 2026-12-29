@@ -1,4 +1,4 @@
-import { FileText, Folder, Plus, Search } from 'lucide-react';
+import { FileText, Folder, Plus, Settings } from 'lucide-react';
 
 export type MobileTab = 'notes' | 'folders';
 
@@ -7,7 +7,7 @@ interface BottomNavProps {
   readOnly?: boolean;
   onSelectTab: (tab: MobileTab) => void;
   onNewNote: () => void;
-  onOpenSearch: () => void;
+  onOpenSettings: () => void;
 }
 
 export function BottomNav({
@@ -15,7 +15,7 @@ export function BottomNav({
   readOnly = false,
   onSelectTab,
   onNewNote,
-  onOpenSearch,
+  onOpenSettings,
 }: BottomNavProps) {
   return (
     <nav
@@ -61,11 +61,12 @@ export function BottomNav({
 
       <button
         type="button"
-        onClick={onOpenSearch}
+        onClick={onOpenSettings}
         className="flex flex-col items-center gap-0.5 rounded-full px-4 py-1 text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
+        aria-label="Settings"
       >
-        <Search className="h-4.5 w-4.5" />
-        <span>Search</span>
+        <Settings className="h-4.5 w-4.5" />
+        <span>Settings</span>
       </button>
     </nav>
   );

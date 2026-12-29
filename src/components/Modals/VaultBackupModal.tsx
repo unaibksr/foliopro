@@ -43,6 +43,8 @@ interface VaultBackupModalProps {
   onAddStudent: (name: string) => { ok: true; student: StudentProfile } | { ok: false; error: string };
   onRenameStudent: (id: string, name: string) => { ok: true } | { ok: false; error: string };
   onRemoveStudent: (id: string) => void;
+  onSelectTeacher: () => void;
+  onSelectStudent: (studentId: string) => void;
   onSwitchRole: () => void;
   onClose: () => void;
   onVaultImported: () => void;
@@ -57,6 +59,8 @@ export function VaultBackupModal({
   onAddStudent,
   onRenameStudent,
   onRemoveStudent,
+  onSelectTeacher,
+  onSelectStudent,
   onSwitchRole,
   onClose,
   onVaultImported,
@@ -261,6 +265,61 @@ export function VaultBackupModal({
               <ArrowLeftRight className="h-3 w-3" />
               Switch Role
             </button>
+          </div>
+
+          {/* Direct Switch Between Teacher & Students */}
+          <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Switch Mode
+            </h4>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                aria-pressed={isTeacher}
+                onClick={() => {
+                  onSelectTeacher();
+                  onClose();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  isTeacher
+                    ? 'bg-[var(--accent)] text-white shadow-xs'
+                    : 'border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent-strong)]'
+                }`}
+              >
+                <PenLine className="h-3 w-3 shrink-0" />
+                <span>Teacher</span>
+              </button>
+
+              {students.map((student) => {
+                const isActive = !isTeacher && activeStudent?.id === student.id;
+                return (
+                  <button
+                    key={student.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      onSelectStudent(student.id);
+                      onClose();
+                    }}
+                    className={`inline-flex max-w-[160px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[var(--accent)] text-white shadow-xs'
+                        : 'border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent-strong)]'
+                    }`}
+                  >
+                    <GraduationCap className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{student.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {students.length === 0 && (
+              <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
+                {isTeacher
+                  ? 'Add a student below to switch to a student view.'
+                  : 'No students available yet.'}
+              </p>
+            )}
           </div>
 
           {isTeacher ? (
