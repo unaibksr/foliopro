@@ -4,6 +4,7 @@ export type MobileTab = 'notes' | 'folders';
 
 interface BottomNavProps {
   activeTab: MobileTab;
+  readOnly?: boolean;
   onSelectTab: (tab: MobileTab) => void;
   onNewNote: () => void;
   onOpenSearch: () => void;
@@ -11,6 +12,7 @@ interface BottomNavProps {
 
 export function BottomNav({
   activeTab,
+  readOnly = false,
   onSelectTab,
   onNewNote,
   onOpenSearch,
@@ -46,14 +48,16 @@ export function BottomNav({
         <span>Folders</span>
       </button>
 
-      <button
-        type="button"
-        onClick={onNewNote}
-        className="glass-btn-accent flex h-11 w-11 items-center justify-center rounded-full cursor-pointer"
-        aria-label="New Note"
-      >
-        <Plus className="h-5 w-5" />
-      </button>
+      {!readOnly && (
+        <button
+          type="button"
+          onClick={onNewNote}
+          className="glass-btn-accent flex h-11 w-11 items-center justify-center rounded-full cursor-pointer"
+          aria-label="New Note"
+        >
+          <Plus className="h-5 w-5" />
+        </button>
+      )}
 
       <button
         type="button"

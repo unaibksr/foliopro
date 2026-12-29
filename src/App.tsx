@@ -14,22 +14,25 @@ import {
   Clock,
   Cloud,
   CloudOff,
+  Eye,
   Folder as FolderIcon,
   GitCompare,
-  Lock,
-  LockOpen,
+  GraduationCap,
+  Maximize2,
+  Minimize2,
   PanelLeftOpen,
   Plus,
   Sparkles,
   X,
 } from 'lucide-react';
-import { listStudyCards } from './db/indexedDb';
+import { listStudyCards, removeStudentFromAllNotes } from './db/indexedDb';
 import type { ConflictNotice, NoteRevision } from './types/note';
 import { useAppearance } from './hooks/useAppearance';
 import { useFolders } from './hooks/useFolders';
 import { useNotes } from './hooks/useNotes';
 import { useSync } from './hooks/useSync';
 import { useBackHandler } from './hooks/useBackHandler';
+import { useUserRole } from './hooks/useUserRole';
 import { Sidebar, type SidebarFilter } from './components/Sidebar/Sidebar';
 import type {
   HeadingItem,
@@ -37,10 +40,16 @@ import type {
 } from './components/Editor/RichTextEditor';
 import { DocumentMenu } from './components/Editor/DocumentMenu';
 import { SubjectSelector } from './components/Editor/SubjectSelector';
+import { StudentAssignmentSelector } from './components/Editor/StudentAssignmentSelector';
 import { OutlinePopover } from './components/Editor/OutlinePopover';
+import { RoleGateModal } from './components/Modals/RoleGateModal';
 import { FolderGrid } from './components/Mobile/FolderGrid';
 import { BottomNav, type MobileTab } from './components/Mobile/BottomNav';
 import { PWAUpdateToast } from './components/PWAUpdateToast';
+import {
+  countNotesForStudent,
+  isNoteVisibleToStudent,
+} from './utils/assignments';
 import { htmlToMarkdown } from './utils/markdown';
 import { formatRelativeTime } from './utils/text';
 import { containsRtlScript } from './utils/urduNormalize';
@@ -64,6 +73,11 @@ const CommandPalette = lazy(() =>
 const VaultBackupModal = lazy(() =>
   import('./components/Modals/VaultBackupModal').then((m) => ({
     default: m.VaultBackupModal,
+  })),
+);
+const ManageStudentsModal = lazy(() =>
+  import('./components/Modals/ManageStudentsModal').then((m) => ({
+    default: m.ManageStudentsModal,
   })),
 );
 const ConflictDiffModal = lazy(() =>
@@ -114,16 +128,30 @@ export function App() {
   const { syncStatus, userEmail, conflicts, triggerSync, dismissConflict } =
     useSync();
 
+  const {
+    role,
+    isStudent,
+    needsRoleSelection,
+    students,
+    activeStudent,
+    selectTeacher,
+    selectStudent,
+    addStudent,
+    renameStudent,
+    removeStudent,
+    switchRole,
+  } = useUserRole();
+
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeFilter, setActiveFilter] = useState<SidebarFilter>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('folder') || 'all';
   });
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('notes');
   const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
 
-  const [studyLock, setStudyLock] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
 
@@ -132,6 +160,7 @@ export function App() {
   const [aiSelection, setAiSelection] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [studentsModalOpen, setStudentsModalOpen] = useState(false);
   const [studyDeckOpen, setStudyDeckOpen] = useState(false);
   const [revisionsOpen, setRevisionsOpen] = useState(false);
   const [activeConflict, setActiveConflict] = useState<ConflictNotice | null>(
@@ -189,6 +218,7 @@ export function App() {
   }, [loading, activeFilter, activeNoteId]);
 
   const handleCreateNote = useCallback(async () => {
+    if (isStudent) return;
     const folderId =
       activeFilter !== 'all' &&
       activeFilter !== 'unfiled' &&
@@ -198,11 +228,22 @@ export function App() {
     await addNote({
       folderId,
       subject: selectedSubject,
+      ...(selectedStudentId
+        ? { noteVisibility: 'selected', assignedStudentIds: [selectedStudentId] }
+        : {}),
     });
     if (activeFilter === 'archive') setActiveFilter('all');
-    setStudyLock(false);
     setMobileEditorOpen(true);
-  }, [activeFilter, selectedSubject, addNote]);
+  }, [isStudent, activeFilter, selectedSubject, selectedStudentId, addNote]);
+
+  const handleRemoveStudent = useCallback(
+    (id: string) => {
+      removeStudent(id);
+      setSelectedStudentId((prev) => (prev === id ? null : prev));
+      void removeStudentFromAllNotes(id).then(() => reloadNotes());
+    },
+    [removeStudent, reloadNotes],
+  );
 
   // Global keyboard shortcuts (Ctrl/Cmd+K, Alt+N, Escape)
   useEffect(() => {
@@ -211,6 +252,7 @@ export function App() {
         e.preventDefault();
         setSearchOpen((v) => !v);
       } else if (e.altKey && e.key.toLowerCase() === 'n') {
+        if (isStudent) return;
         e.preventDefault();
         void handleCreateNote();
       } else if (e.key === 'Escape') {
@@ -219,7 +261,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [fullscreen, handleCreateNote]);
+  }, [fullscreen, isStudent, handleCreateNote]);
 
   // Mobile History API back button handler
   useBackHandler(mobileEditorOpen, () => {
@@ -230,6 +272,31 @@ export function App() {
     }
   });
 
+  // Strict note visibility: students only see notes assigned to them or shared with All students
+  const visibleNotes = useMemo(() => {
+    if (isStudent && activeStudent) {
+      return metas.filter(
+        (m) => !m.deleted && isNoteVisibleToStudent(m, activeStudent.id),
+      );
+    }
+    return metas;
+  }, [metas, isStudent, activeStudent]);
+
+  // Ensure students never remain viewing a note they aren't allowed to see
+  useEffect(() => {
+    if (loading || !isStudent) return;
+    if (activeNoteId && visibleNotes.some((n) => n.id === activeNoteId)) return;
+    setActiveNoteId(visibleNotes[0]?.id ?? null);
+  }, [loading, isStudent, activeNoteId, visibleNotes, setActiveNoteId]);
+
+  const studentNoteCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const s of students) {
+      counts[s.id] = countNotesForStudent(metas, s.id).total;
+    }
+    return counts;
+  }, [students, metas]);
+
   // Derived lists
   const archivedCount = useMemo(
     () => metas.filter((m) => m.deleted).length,
@@ -238,14 +305,14 @@ export function App() {
 
   const allActiveSubjects = useMemo(() => {
     const set = new Set<string>();
-    for (const m of metas) {
+    for (const m of visibleNotes) {
       if (!m.deleted && m.subject) set.add(m.subject);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [metas]);
+  }, [visibleNotes]);
 
   const filteredNotes = useMemo(() => {
-    return metas.filter((m) => {
+    return visibleNotes.filter((m) => {
       if (activeFilter === 'archive') return m.deleted;
       if (m.deleted) return false;
       if (activeFilter === 'unfiled' && m.folderId !== null) return false;
@@ -257,17 +324,24 @@ export function App() {
         return false;
       }
       if (selectedSubject && m.subject !== selectedSubject) return false;
+      if (
+        !isStudent &&
+        selectedStudentId &&
+        !isNoteVisibleToStudent(m, selectedStudentId)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [metas, activeFilter, selectedSubject]);
+  }, [visibleNotes, activeFilter, selectedSubject, isStudent, selectedStudentId]);
 
-  // Backlinks: active notes whose `links` array references the current note
+  // Backlinks: active visible notes whose `links` array references the current note
   const backlinks = useMemo(() => {
     if (!activeNoteId) return [];
-    return metas.filter(
+    return visibleNotes.filter(
       (m) => !m.deleted && m.id !== activeNoteId && m.links.includes(activeNoteId),
     );
-  }, [metas, activeNoteId]);
+  }, [visibleNotes, activeNoteId]);
 
   const activeFolderName = useMemo(() => {
     if (!activeNote?.folderId) return null;
@@ -314,31 +388,35 @@ export function App() {
 
   const handleInsertFromAi = useCallback(
     async (html: string) => {
-      if (!activeNote) return;
+      if (isStudent || !activeNote) return;
       // Save local revision snapshot before AI insertion
       await snapshotNote(activeNote.id, 'ai-insert');
       editorRef.current?.insertHtml(html);
       showToast('Inserted AI reply (snapshot saved)');
     },
-    [activeNote, snapshotNote, showToast],
+    [isStudent, activeNote, snapshotNote, showToast],
   );
 
   const handleRestoreRevision = useCallback(
     (rev: NoteRevision) => {
-      if (!activeNote) return;
+      if (isStudent || !activeNote) return;
       void editNote(activeNote.id, {
         title: rev.title,
         content: rev.content,
       });
       showToast('Restored revision snapshot');
     },
-    [activeNote, editNote, showToast],
+    [isStudent, activeNote, editNote, showToast],
   );
 
   const isRtlTitle = activeNote ? containsRtlScript(activeNote.title) : false;
 
   return (
-    <div className="folio-glass-backdrop wco-safe-shell flex h-dvh w-full overflow-hidden text-[var(--text-primary)] md:gap-2.5 md:p-2.5">
+    <div
+      className={`folio-glass-backdrop wco-safe-shell flex h-dvh w-full overflow-hidden text-[var(--text-primary)] ${
+        fullscreen ? 'gap-0 p-0' : 'md:gap-2.5 md:p-2.5'
+      }`}
+    >
       {/* Desktop Sidebar (Collapsible macOS Vibrancy Glass Panel) */}
       {!fullscreen && sidebarOpen && (
         <div className="hidden h-full w-72 shrink-0 md:block lg:w-80">
@@ -348,16 +426,21 @@ export function App() {
             folders={folders}
             activeFilter={activeFilter}
             selectedSubject={selectedSubject}
+            selectedStudentId={selectedStudentId}
+            students={students}
             activeNoteId={activeNoteId}
             theme={appearance.theme}
             syncStatus={syncStatus}
             dueCardsCount={dueCardsCount}
             archivedCount={archivedCount}
+            readOnly={isStudent}
             onSelectFilter={(f) => {
               setActiveFilter(f);
               setSelectedSubject(null);
             }}
             onSelectSubject={setSelectedSubject}
+            onSelectStudentFilter={setSelectedStudentId}
+            onOpenStudentsManager={() => setStudentsModalOpen(true)}
             onSelectNote={handleSelectNote}
             onNewNote={() => void handleCreateNote()}
             onCreateFolder={(name) => void addFolder(name)}
@@ -389,16 +472,21 @@ export function App() {
               folders={folders}
               activeFilter={activeFilter}
               selectedSubject={selectedSubject}
+              selectedStudentId={selectedStudentId}
+              students={students}
               activeNoteId={activeNoteId}
               theme={appearance.theme}
               syncStatus={syncStatus}
               dueCardsCount={dueCardsCount}
               archivedCount={archivedCount}
+              readOnly={isStudent}
               onSelectFilter={(f) => {
                 setActiveFilter(f);
                 setSelectedSubject(null);
               }}
               onSelectSubject={setSelectedSubject}
+              onSelectStudentFilter={setSelectedStudentId}
+              onOpenStudentsManager={() => setStudentsModalOpen(true)}
               onSelectNote={handleSelectNote}
               onNewNote={() => void handleCreateNote()}
               onCreateFolder={(name) => void addFolder(name)}
@@ -416,7 +504,7 @@ export function App() {
           ) : (
             <FolderGrid
               folders={folders}
-              notes={metas}
+              notes={visibleNotes}
               onSelectFilter={(f) => {
                 setActiveFilter(f);
                 setMobileTab('notes');
@@ -426,6 +514,7 @@ export function App() {
           )}
           <BottomNav
             activeTab={mobileTab}
+            readOnly={isStudent}
             onSelectTab={setMobileTab}
             onNewNote={() => void handleCreateNote()}
             onOpenSearch={() => setSearchOpen(true)}
@@ -446,167 +535,190 @@ export function App() {
         ) : !activeNote ? (
           <div className="glass-panel flex flex-1 flex-col items-center justify-center p-8 text-center md:rounded-2xl">
             <h2 className="font-editorial text-2xl font-bold text-[var(--text-heading)]">
-              Ready for calm, focused study
+              {isStudent
+                ? activeStudent
+                  ? `No notes for ${activeStudent.name} yet`
+                  : 'No study notes yet'
+                : 'Ready for calm, focused study'}
             </h2>
             <p className="mt-2 max-w-sm text-sm text-[var(--text-muted)]">
-              Create your first note with LaTeX math, Cloze recall blanks, Urdu/Arabic RTL isolation, and a side-by-side AI tutor.
+              {isStudent
+                ? 'Your teacher has not assigned any notes to you yet. Check back soon!'
+                : 'Create your first note with LaTeX math, Cloze recall blanks, Urdu/Arabic RTL isolation, and a side-by-side AI tutor.'}
             </p>
-            <button
-              type="button"
-              onClick={() => void handleCreateNote()}
-              className="glass-btn-accent mt-5 inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              New Study Note
-            </button>
+            {!isStudent && (
+              <button
+                type="button"
+                onClick={() => void handleCreateNote()}
+                className="glass-btn-accent mt-5 inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                New Study Note
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 overflow-hidden md:gap-2.5">
             {/* Editor Frosted Glass Sheet */}
-            <div className="glass-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:rounded-2xl">
+            <div
+              className={`glass-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
+                fullscreen ? 'rounded-none border-0' : 'md:rounded-2xl'
+              }`}
+            >
               {/* Editor Header */}
-              <header className="no-print flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-3 py-2 pt-safe backdrop-blur-xl sm:px-5">
-                <div className="flex min-w-0 items-center gap-2">
-                  {/* Mobile Back Button */}
-                  <button
-                    type="button"
-                    onClick={() => setMobileEditorOpen(false)}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:hidden cursor-pointer"
-                    aria-label="Back to notes"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </button>
-
-                  {/* Desktop Expand Sidebar */}
-                  {!fullscreen && !sidebarOpen && (
+              {!fullscreen && (
+                <header className="no-print relative z-30 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-3 py-2 pt-safe backdrop-blur-xl sm:px-5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {/* Mobile Back Button */}
                     <button
                       type="button"
-                      onClick={() => setSidebarOpen(true)}
-                      className="hidden h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:inline-flex cursor-pointer"
-                      title="Show sidebar"
-                      aria-label="Show sidebar"
+                      onClick={() => setMobileEditorOpen(false)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:hidden cursor-pointer"
+                      aria-label="Back to notes"
                     >
-                      <PanelLeftOpen className="h-4 w-4" />
+                      <ArrowLeft className="h-4 w-4" />
                     </button>
-                  )}
 
-                  {/* Subject Selector Pill */}
-                  <SubjectSelector
-                    value={activeNote.subject}
-                    onChange={(subject) =>
-                      void editNote(activeNote.id, { subject })
-                    }
-                  />
-
-                  {/* Folder Selector (compact) */}
-                  {folders.length > 0 && (
-                    <label className="glass-pill hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-[var(--text-muted)] sm:inline-flex">
-                      <FolderIcon className="h-3 w-3" />
-                      <select
-                        value={activeNote.folderId ?? ''}
-                        onChange={(e) =>
-                          void editNote(activeNote.id, {
-                            folderId: e.target.value || null,
-                          })
-                        }
-                        className="max-w-[100px] bg-transparent text-[11px] text-[var(--text-primary)] outline-none cursor-pointer"
-                        aria-label="Assign folder"
+                    {/* Desktop Expand Sidebar */}
+                    {!sidebarOpen && (
+                      <button
+                        type="button"
+                        onClick={() => setSidebarOpen(true)}
+                        className="hidden h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:inline-flex cursor-pointer"
+                        title="Show sidebar"
+                        aria-label="Show sidebar"
                       >
-                        <option value="">Unfiled</option>
-                        {folders.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                </div>
-
-                {/* Right Header Controls: Study Lock, Outline, Docked AI Trigger, Document Menu */}
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setStudyLock((v) => !v)}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all cursor-pointer ${
-                      studyLock
-                        ? 'glass-btn-accent'
-                        : 'glass-pill text-[var(--text-muted)] hover:text-[var(--text-heading)]'
-                    }`}
-                    title={
-                      studyLock
-                        ? 'Study Lock ON — tap Cloze blanks to reveal, select text for Ask AI'
-                        : 'Enable Study Lock (Read-Only mode for smooth mobile revision)'
-                    }
-                    aria-pressed={studyLock}
-                  >
-                    {studyLock ? (
-                      <Lock className="h-3.5 w-3.5" />
-                    ) : (
-                      <LockOpen className="h-3.5 w-3.5" />
+                        <PanelLeftOpen className="h-4 w-4" />
+                      </button>
                     )}
-                    <span className="hidden sm:inline">
-                      {studyLock ? 'Study Lock' : 'Edit'}
-                    </span>
-                  </button>
 
-                  <OutlinePopover
-                    headings={headings}
-                    onJump={(pos) => editorRef.current?.scrollToPos(pos)}
-                  />
+                    {/* Subject Selector Pill */}
+                    {isStudent ? (
+                      activeNote.subject && (
+                        <span className="glass-pill inline-flex h-7 items-center rounded-full px-3 text-[11px] font-medium text-[var(--text-primary)]">
+                          {activeNote.subject}
+                        </span>
+                      )
+                    ) : (
+                      <SubjectSelector
+                        value={activeNote.subject}
+                        onChange={(subject) =>
+                          void editNote(activeNote.id, { subject })
+                        }
+                      />
+                    )}
 
-                  <button
-                    type="button"
-                    onClick={() => setAiOpen((v) => !v)}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all cursor-pointer ${
-                      aiOpen
-                        ? 'glass-btn-accent'
-                        : 'glass-pill text-[var(--text-heading)]'
-                    }`}
-                    title="Toggle AI Study Assistant split-pane"
-                    aria-pressed={aiOpen}
-                  >
-                    <Sparkles
-                      className={`h-3.5 w-3.5 ${aiOpen ? 'text-white' : 'text-[var(--accent)]'}`}
+                    {/* Folder Selector (compact, teacher only) */}
+                    {!isStudent && folders.length > 0 && (
+                      <label className="glass-pill hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-[var(--text-muted)] sm:inline-flex">
+                        <FolderIcon className="h-3 w-3" />
+                        <select
+                          value={activeNote.folderId ?? ''}
+                          onChange={(e) =>
+                            void editNote(activeNote.id, {
+                              folderId: e.target.value || null,
+                            })
+                          }
+                          className="max-w-[100px] bg-transparent text-[11px] text-[var(--text-primary)] outline-none cursor-pointer"
+                          aria-label="Assign folder"
+                        >
+                          <option value="">Unfiled</option>
+                          {folders.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+
+                    {/* Student Assignment Selector (teacher only) */}
+                    {!isStudent && (
+                      <StudentAssignmentSelector
+                        noteVisibility={activeNote.noteVisibility}
+                        assignedStudentIds={activeNote.assignedStudentIds}
+                        students={students}
+                        onChange={(patch) =>
+                          void editNote(activeNote.id, patch)
+                        }
+                        onAddStudent={addStudent}
+                      />
+                    )}
+
+                    {/* Student View-Only Badge */}
+                    {isStudent && activeStudent && (
+                      <button
+                        type="button"
+                        onClick={() => setVaultOpen(true)}
+                        className="inline-flex h-7 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--accent-soft)]/70 px-2.5 text-[11px] font-medium text-[var(--accent-strong)] hover:border-[var(--accent)] cursor-pointer"
+                        title="Viewing as student (read-only). Click to open Settings or switch role."
+                      >
+                        <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+                        <span className="max-w-[110px] truncate">{activeStudent.name}</span>
+                        <span className="hidden items-center gap-0.5 border-l border-[var(--accent)]/25 pl-1.5 text-[10px] opacity-85 sm:inline-flex">
+                          <Eye className="h-2.5 w-2.5" />
+                          View only
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Right Header Controls: Fullscreen, Outline, Docked AI Trigger, Document Menu */}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setFullscreen(true)}
+                      className="glass-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-heading)] transition-all cursor-pointer"
+                      title="Enter fullscreen reading mode (hides all editing tools)"
+                      aria-label="Fullscreen"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Fullscreen</span>
+                    </button>
+
+                    <OutlinePopover
+                      headings={headings}
+                      onJump={(pos) => editorRef.current?.scrollToPos(pos)}
                     />
-                    <span className="hidden sm:inline">AI Tutor</span>
-                  </button>
 
-                  <DocumentMenu
-                    appearance={appearance}
-                    fullscreen={fullscreen}
-                    onExportMarkdown={() => void handleExportMarkdown()}
-                    onCopyMarkdown={() => void handleCopyMarkdown()}
-                    onPrint={() => window.print()}
-                    onRenderMarkdown={() =>
-                      void editorRef.current?.renderMarkdownInPlace()
-                    }
-                    onToggleStudyHighlight={toggleStudyHighlight}
-                    onToggleColonHighlights={toggleColonHighlights}
-                    onToggleQuoteHighlights={toggleQuoteHighlights}
-                    onSetFontFamily={setFontFamily}
-                    onAdjustFontScale={adjustFontScale}
-                    onOpenRevisions={() => setRevisionsOpen(true)}
-                    onToggleFullscreen={() => setFullscreen((v) => !v)}
-                    onArchiveNote={() => void archiveNote(activeNote.id)}
-                  />
-                </div>
-              </header>
+                    <button
+                      type="button"
+                      onClick={() => setAiOpen((v) => !v)}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all cursor-pointer ${
+                        aiOpen
+                          ? 'glass-btn-accent'
+                          : 'glass-pill text-[var(--text-heading)]'
+                      }`}
+                      title="Toggle AI Study Assistant split-pane"
+                      aria-pressed={aiOpen}
+                    >
+                      <Sparkles
+                        className={`h-3.5 w-3.5 ${aiOpen ? 'text-white' : 'text-[var(--accent)]'}`}
+                      />
+                      <span className="hidden sm:inline">AI Tutor</span>
+                    </button>
 
-              {/* Study Lock Banner */}
-              {studyLock && (
-                <div className="no-print flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--accent-soft)]/50 px-4 py-1.5 text-[11px] text-[var(--text-heading)]">
-                  <span>
-                    <strong>Study Lock active:</strong> Tap blurred Cloze terms to reveal · Highlight any text to Ask AI
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setStudyLock(false)}
-                    className="font-semibold text-[var(--accent-strong)] underline cursor-pointer"
-                  >
-                    Unlock
-                  </button>
-                </div>
+                    <DocumentMenu
+                      appearance={appearance}
+                      fullscreen={fullscreen}
+                      readOnly={isStudent}
+                      onExportMarkdown={() => void handleExportMarkdown()}
+                      onCopyMarkdown={() => void handleCopyMarkdown()}
+                      onPrint={() => window.print()}
+                      onRenderMarkdown={() =>
+                        void editorRef.current?.renderMarkdownInPlace()
+                      }
+                      onToggleStudyHighlight={toggleStudyHighlight}
+                      onToggleColonHighlights={toggleColonHighlights}
+                      onToggleQuoteHighlights={toggleQuoteHighlights}
+                      onSetFontFamily={setFontFamily}
+                      onAdjustFontScale={adjustFontScale}
+                      onOpenRevisions={() => setRevisionsOpen(true)}
+                      onToggleFullscreen={() => setFullscreen((v) => !v)}
+                      onArchiveNote={() => void archiveNote(activeNote.id)}
+                    />
+                  </div>
+                </header>
               )}
 
               {/* Scrollable Note Surface + Optional Fullscreen Outline Rail */}
@@ -617,7 +729,7 @@ export function App() {
                     <input
                       type="text"
                       value={activeNote.title}
-                      readOnly={studyLock}
+                      readOnly={fullscreen || isStudent}
                       dir={isRtlTitle ? 'rtl' : 'auto'}
                       onChange={(e) =>
                         void editNote(activeNote.id, { title: e.target.value })
@@ -645,10 +757,10 @@ export function App() {
                         ref={editorRef}
                         noteId={activeNote.id}
                         content={activeNote.content}
-                        readOnly={studyLock}
+                        readOnly={fullscreen || isStudent}
                         fullscreen={fullscreen}
                         appearance={appearance}
-                        allNotes={metas}
+                        allNotes={visibleNotes}
                         onSave={({ content, plainText }) =>
                           void editNote(
                             activeNote.id,
@@ -710,41 +822,43 @@ export function App() {
               </div>
 
               {/* Minimalist Frosted Note Footer */}
-              <footer className="no-print flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-4 py-1.5 text-[11px] text-[var(--text-muted)] backdrop-blur-md">
-                <div className="flex items-center gap-3">
-                  <span>{activeNote.wordCount} words</span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {activeNote.readingTime} min read ·{' '}
-                    {activeNote.readingTime * 3} min study
-                  </span>
-                  {backlinks.length > 0 && (
-                    <span>{backlinks.length} backlinks</span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <span>Updated {formatRelativeTime(activeNote.updatedAt)}</span>
-                  <span className="inline-flex items-center gap-1">
-                    {activeNote.synced ? (
-                      <>
-                        <Cloud className="h-3 w-3 text-emerald-500" />
-                        Synced
-                      </>
-                    ) : (
-                      <>
-                        <CloudOff className="h-3 w-3 text-amber-500" />
-                        Saved locally
-                      </>
+              {!fullscreen && (
+                <footer className="no-print flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-4 py-1.5 text-[11px] text-[var(--text-muted)] backdrop-blur-md">
+                  <div className="flex items-center gap-3">
+                    <span>{activeNote.wordCount} words</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {activeNote.readingTime} min read ·{' '}
+                      {activeNote.readingTime * 3} min study
+                    </span>
+                    {backlinks.length > 0 && (
+                      <span>{backlinks.length} backlinks</span>
                     )}
-                  </span>
-                </div>
-              </footer>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span>Updated {formatRelativeTime(activeNote.updatedAt)}</span>
+                    <span className="inline-flex items-center gap-1">
+                      {activeNote.synced ? (
+                        <>
+                          <Cloud className="h-3 w-3 text-emerald-500" />
+                          Synced
+                        </>
+                      ) : (
+                        <>
+                          <CloudOff className="h-3 w-3 text-amber-500" />
+                          Saved locally
+                        </>
+                      )}
+                    </span>
+                  </div>
+                </footer>
+              )}
             </div>
 
             {/* Docked Right Split-Pane (Desktop) / Bottom Sheet (Mobile) AI Study Assistant */}
             <Suspense fallback={null}>
-              {aiOpen && (
+              {!fullscreen && aiOpen && (
                 <StudyAssistant
                   open={aiOpen}
                   noteId={activeNote.id}
@@ -765,6 +879,19 @@ export function App() {
           </div>
         )}
       </main>
+
+      {/* Floating Exit Fullscreen Button (bottom right) */}
+      {fullscreen && (
+        <button
+          type="button"
+          onClick={() => setFullscreen(false)}
+          className="glass-popover no-print fixed right-6 bottom-6 z-50 inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-heading)] hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
+          title="Exit fullscreen (Esc)"
+          aria-label="Exit fullscreen"
+        >
+          <Minimize2 className="h-4 w-4 text-[var(--accent)]" />
+        </button>
+      )}
 
       {/* Conflict Copy Toast with Compare Button */}
       {conflicts.length > 0 && !activeConflict && (
@@ -793,7 +920,7 @@ export function App() {
 
       {/* Ephemeral Action Toast */}
       {toastMsg && (
-        <div className="glass-popover no-print fixed top-5 left-1/2 z-50 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[var(--text-heading)]">
+        <div className="glass-popover no-print fixed bottom-14 left-1/2 z-50 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[var(--text-heading)] md:bottom-12">
           <Check className="h-3.5 w-3.5 text-emerald-500" />
           {toastMsg}
         </div>
@@ -807,8 +934,9 @@ export function App() {
         {searchOpen && (
           <CommandPalette
             open={searchOpen}
-            notes={metas}
+            notes={visibleNotes}
             theme={appearance.theme}
+            readOnly={isStudent}
             onClose={() => setSearchOpen(false)}
             onSelectNote={handleSelectNote}
             onNewNote={() => void handleCreateNote()}
@@ -818,10 +946,36 @@ export function App() {
           />
         )}
 
+        {studentsModalOpen && !isStudent && (
+          <ManageStudentsModal
+            open={studentsModalOpen}
+            students={students}
+            notes={metas}
+            selectedStudentId={selectedStudentId}
+            onAddStudent={addStudent}
+            onRenameStudent={renameStudent}
+            onRemoveStudent={handleRemoveStudent}
+            onFilterByStudent={setSelectedStudentId}
+            onClose={() => setStudentsModalOpen(false)}
+          />
+        )}
+
         {vaultOpen && (
           <VaultBackupModal
             open={vaultOpen}
             userEmail={userEmail}
+            role={role}
+            activeStudent={activeStudent}
+            students={students}
+            onAddStudent={addStudent}
+            onRenameStudent={renameStudent}
+            onRemoveStudent={handleRemoveStudent}
+            onSwitchRole={() => {
+              setFullscreen(false);
+              setActiveFilter('all');
+              setSelectedStudentId(null);
+              switchRole();
+            }}
             onClose={() => setVaultOpen(false)}
             onVaultImported={() => {
               void reloadFolders();
@@ -878,6 +1032,24 @@ export function App() {
           />
         )}
       </Suspense>
+
+      {/* Startup Teacher / Student Role Picker */}
+      <RoleGateModal
+        open={needsRoleSelection}
+        students={students}
+        studentNoteCounts={studentNoteCounts}
+        onSelectTeacher={() => {
+          selectTeacher();
+          showToast('Signed in as Teacher');
+        }}
+        onSelectStudent={(id) => {
+          setActiveFilter('all');
+          setSelectedStudentId(null);
+          selectStudent(id);
+          const student = students.find((s) => s.id === id);
+          if (student) showToast(`Viewing as ${student.name} (read-only)`);
+        }}
+      />
     </div>
   );
 }

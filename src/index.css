@@ -186,11 +186,13 @@ body,
 }
 
 .glass-popover {
-  background: var(--glass-bg-strong);
-  -webkit-backdrop-filter: blur(36px) saturate(200%);
-  backdrop-filter: blur(36px) saturate(200%);
+  background: #ffffff;
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-specular), var(--shadow-elevated);
+}
+
+.dark .glass-popover {
+  background: #14141a;
 }
 
 .glass-pill {

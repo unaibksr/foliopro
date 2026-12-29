@@ -19,6 +19,7 @@ import type { AppearancePreferences, EditorFontFamily } from '../../types/note';
 interface DocumentMenuProps {
   appearance: AppearancePreferences;
   fullscreen: boolean;
+  readOnly?: boolean;
   onExportMarkdown: () => void;
   onCopyMarkdown: () => void;
   onPrint: () => void;
@@ -43,6 +44,7 @@ const FONT_OPTIONS: Array<{ id: EditorFontFamily; label: string }> = [
 export function DocumentMenu({
   appearance,
   fullscreen,
+  readOnly = false,
   onExportMarkdown,
   onCopyMarkdown,
   onPrint,
@@ -188,19 +190,21 @@ export function DocumentMenu({
           <div className="my-1.5 h-px bg-[var(--border-subtle)]" />
 
           {/* Document Actions */}
-          <button
-            type="button"
-            className={itemCls}
-            onClick={() => {
-              onRenderMarkdown();
-              setOpen(false);
-            }}
-          >
-            <span className="flex items-center gap-2">
-              <FileCode2 className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-              Render Markdown / LaTeX
-            </span>
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className={itemCls}
+              onClick={() => {
+                onRenderMarkdown();
+                setOpen(false);
+              }}
+            >
+              <span className="flex items-center gap-2">
+                <FileCode2 className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                Render Markdown / LaTeX
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -276,19 +280,23 @@ export function DocumentMenu({
             </span>
           </button>
 
-          <div className="my-1.5 h-px bg-[var(--border-subtle)]" />
+          {!readOnly && (
+            <>
+              <div className="my-1.5 h-px bg-[var(--border-subtle)]" />
 
-          <button
-            type="button"
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 cursor-pointer"
-            onClick={() => {
-              onArchiveNote();
-              setOpen(false);
-            }}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Move to Archive (7d)
-          </button>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 cursor-pointer"
+                onClick={() => {
+                  onArchiveNote();
+                  setOpen(false);
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Move to Archive (7d)
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

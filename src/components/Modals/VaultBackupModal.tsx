@@ -1,12 +1,20 @@
 import { useRef, useState } from 'react';
 import {
+  ArrowLeftRight,
+  Check,
   Cloud,
   Download,
+  Eye,
   FileArchive,
   FileJson,
+  GraduationCap,
   KeyRound,
   LogOut,
+  Pencil,
+  PenLine,
+  Trash2,
   Upload,
+  UserPlus,
   X,
 } from 'lucide-react';
 import {
@@ -21,10 +29,18 @@ import {
   setSessionGeminiKey,
   setSessionGroqKey,
 } from '../../services/aiService';
+import type { StudentProfile, UserRole } from '../../hooks/useUserRole';
 
 interface VaultBackupModalProps {
   open: boolean;
   userEmail: string | null;
+  role: UserRole | null;
+  activeStudent: StudentProfile | null;
+  students: StudentProfile[];
+  onAddStudent: (name: string) => { ok: true; student: StudentProfile } | { ok: false; error: string };
+  onRenameStudent: (id: string, name: string) => { ok: true } | { ok: false; error: string };
+  onRemoveStudent: (id: string) => void;
+  onSwitchRole: () => void;
   onClose: () => void;
   onVaultImported: () => void;
 }
@@ -32,6 +48,13 @@ interface VaultBackupModalProps {
 export function VaultBackupModal({
   open,
   userEmail,
+  role,
+  activeStudent,
+  students,
+  onAddStudent,
+  onRenameStudent,
+  onRemoveStudent,
+  onSwitchRole,
   onClose,
   onVaultImported,
 }: VaultBackupModalProps) {
@@ -45,7 +68,37 @@ export function VaultBackupModal({
   const [authEmail, setAuthEmail] = useState('');
   const [authSent, setAuthSent] = useState(false);
 
+  const [studentDraft, setStudentDraft] = useState('');
+  const [studentError, setStudentError] = useState<string | null>(null);
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
+  const [editingStudentName, setEditingStudentName] = useState('');
+
   if (!open) return null;
+
+  const isTeacher = role === 'teacher';
+
+  const handleAddStudentSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = onAddStudent(studentDraft);
+    if (!res.ok) {
+      setStudentError(res.error);
+      return;
+    }
+    setStudentDraft('');
+    setStudentError(null);
+  };
+
+  const handleRenameSubmit = (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    const res = onRenameStudent(id, editingStudentName);
+    if (!res.ok) {
+      setStudentError(res.error);
+      return;
+    }
+    setEditingStudentId(null);
+    setEditingStudentName('');
+    setStudentError(null);
+  };
 
   const triggerDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -147,10 +200,10 @@ export function VaultBackupModal({
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
           <div>
             <h3 className="font-editorial text-lg font-bold text-[var(--text-heading)]">
-              Vault Backup, Cloud & AI Keys
+              Settings, Students & Vault Backup
             </h3>
             <p className="text-xs text-[var(--text-muted)]">
-              Your notes live offline-first in IndexedDB and are never locked in.
+              Manage teacher/student access, student names, and offline backups.
             </p>
           </div>
           <button
@@ -163,12 +216,182 @@ export function VaultBackupModal({
           </button>
         </div>
 
+        {/* Role & Manage Students */}
+        <section className="mt-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/55 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+                {isTeacher ? (
+                  <PenLine className="h-3.5 w-3.5" />
+                ) : (
+                  <GraduationCap className="h-3.5 w-3.5" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[var(--text-heading)] truncate">
+                  {isTeacher
+                    ? 'Teacher Mode'
+                    : activeStudent
+                      ? `Student: ${activeStudent.name}`
+                      : 'Student Mode'}
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  {isTeacher
+                    ? 'Full access to create, edit & manage students'
+                    : 'View-only access to notes'}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSwitchRole();
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-heading)] hover:border-[var(--accent)] hover:text-[var(--accent-strong)] cursor-pointer"
+            >
+              <ArrowLeftRight className="h-3 w-3" />
+              Switch Role
+            </button>
+          </div>
+
+          {isTeacher ? (
+            <div className="mt-3.5 border-t border-[var(--border-subtle)] pt-3">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Manage Students ({students.length})
+              </h4>
+
+              <form onSubmit={handleAddStudentSubmit} className="mt-2 flex items-center gap-2">
+                <input
+                  type="text"
+                  value={studentDraft}
+                  onChange={(e) => {
+                    setStudentDraft(e.target.value);
+                    if (studentError) setStudentError(null);
+                  }}
+                  placeholder="Enter student name…"
+                  aria-label="New student name"
+                  className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent)]"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-strong)] cursor-pointer"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Add Student
+                </button>
+              </form>
+
+              {studentError && (
+                <p className="mt-1.5 text-[11px] text-rose-600 dark:text-rose-400">
+                  {studentError}
+                </p>
+              )}
+
+              {students.length === 0 ? (
+                <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">
+                  No students added yet. Add a student above so they can select their name on startup.
+                </p>
+              ) : (
+                <ul className="mt-2.5 max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
+                  {students.map((student) => (
+                    <li
+                      key={student.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5"
+                    >
+                      {editingStudentId === student.id ? (
+                        <form
+                          onSubmit={(e) => handleRenameSubmit(e, student.id)}
+                          className="flex flex-1 items-center gap-1.5"
+                        >
+                          <input
+                            autoFocus
+                            type="text"
+                            value={editingStudentName}
+                            onChange={(e) => {
+                              setEditingStudentName(e.target.value);
+                              if (studentError) setStudentError(null);
+                            }}
+                            aria-label="Edit student name"
+                            className="min-w-0 flex-1 rounded-md border border-[var(--accent)] bg-[var(--bg-canvas)] px-2 py-0.5 text-xs text-[var(--text-heading)] outline-none"
+                          />
+                          <button
+                            type="submit"
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--accent)] text-white hover:bg-[var(--accent-strong)] cursor-pointer"
+                            title="Save name"
+                            aria-label="Save student name"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingStudentId(null);
+                              setEditingStudentName('');
+                              setStudentError(null);
+                            }}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                            title="Cancel"
+                            aria-label="Cancel rename"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[10.5px] font-bold text-[var(--accent-strong)]">
+                              {student.name.trim().charAt(0).toUpperCase()}
+                            </span>
+                            <span className="truncate text-xs font-medium text-[var(--text-heading)]">
+                              {student.name}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingStudentId(student.id);
+                                setEditingStudentName(student.name);
+                                setStudentError(null);
+                              }}
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] cursor-pointer"
+                              title={`Rename ${student.name}`}
+                              aria-label={`Rename ${student.name}`}
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRemoveStudent(student.id)}
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                              title={`Remove ${student.name}`}
+                              aria-label={`Remove ${student.name}`}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+              <Eye className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <span>You are browsing in read-only student mode. Switch to Teacher to edit notes or manage students.</span>
+            </div>
+          )}
+        </section>
+
         {/* 1-Click Vault Backup & Import */}
-        <section className="mt-4">
+        <section className="mt-5 border-t border-[var(--border-subtle)] pt-4">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            1-Click Vault Backup & Restore
+            1-Click Vault Backup{isTeacher ? ' & Restore' : ''}
           </h4>
-          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className={`mt-2 grid grid-cols-1 gap-2 ${isTeacher ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
             <button
               type="button"
               disabled={busy}
@@ -187,15 +410,17 @@ export function VaultBackupModal({
               <FileJson className="h-4 w-4 text-[var(--accent)]" />
               Export .json
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => fileRef.current?.click()}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[var(--accent-strong)] cursor-pointer disabled:opacity-50"
-            >
-              <Upload className="h-4 w-4" />
-              Import Vault
-            </button>
+            {isTeacher && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => fileRef.current?.click()}
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[var(--accent-strong)] cursor-pointer disabled:opacity-50"
+              >
+                <Upload className="h-4 w-4" />
+                Import Vault
+              </button>
+            )}
           </div>
           <input
             ref={fileRef}

@@ -185,6 +185,10 @@ async function importVaultJson(
       plainText: n.plainText,
       folderId: mappedFolder,
       subject: n.subject ?? null,
+      noteVisibility: n.noteVisibility,
+      assignedStudentIds: Array.isArray(n.assignedStudentIds)
+        ? n.assignedStudentIds
+        : undefined,
       pinned: Boolean(n.pinned),
       tags: Array.isArray(n.tags) ? n.tags : [],
     });

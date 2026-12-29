@@ -18,8 +18,10 @@ import {
   SlidersHorizontal,
   Sun,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
+import type { StudentProfile } from '../../hooks/useUserRole';
 import type { Folder, NoteMeta, SyncStatus, ThemeMode } from '../../types/note';
 import { getSubjectColor } from '../../utils/subjects';
 import { NoteCard } from './NoteCard';
@@ -32,13 +34,18 @@ interface SidebarProps {
   folders: Folder[];
   activeFilter: SidebarFilter;
   selectedSubject: string | null;
+  selectedStudentId?: string | null;
+  students?: StudentProfile[];
   activeNoteId: string | null;
   theme: ThemeMode;
   syncStatus: SyncStatus;
   dueCardsCount: number;
   archivedCount: number;
+  readOnly?: boolean;
   onSelectFilter: (filter: SidebarFilter) => void;
   onSelectSubject: (subject: string | null) => void;
+  onSelectStudentFilter?: (studentId: string | null) => void;
+  onOpenStudentsManager?: () => void;
   onSelectNote: (id: string) => void;
   onNewNote: () => void;
   onCreateFolder: (name: string) => void;
@@ -61,13 +68,18 @@ export function Sidebar({
   folders,
   activeFilter,
   selectedSubject,
+  selectedStudentId = null,
+  students = [],
   activeNoteId,
   theme,
   syncStatus,
   dueCardsCount,
   archivedCount,
+  readOnly = false,
   onSelectFilter,
   onSelectSubject,
+  onSelectStudentFilter,
+  onOpenStudentsManager,
   onSelectNote,
   onNewNote,
   onCreateFolder,
@@ -135,7 +147,14 @@ export function Sidebar({
           ? 'Archive (7d)'
           : folders.find((f) => f.id === activeFilter)?.name ?? 'Folder';
 
-  const hasActiveFilter = Boolean(activeFilterLabel || selectedSubject);
+  const selectedStudentLabel =
+    selectedStudentId
+      ? students.find((s) => s.id === selectedStudentId)?.name ?? null
+      : null;
+
+  const hasActiveFilter = Boolean(
+    activeFilterLabel || selectedSubject || selectedStudentLabel,
+  );
 
   const navBtnCls = (active: boolean) =>
     `flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
@@ -147,7 +166,7 @@ export function Sidebar({
   return (
     <aside className="glass-panel no-print relative flex h-full w-full flex-col overflow-hidden md:rounded-2xl">
       {/* Centered Signature Brand Header */}
-      <div className="flex items-center justify-center border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] text-center backdrop-blur-xl">
+      <div className="relative flex items-center justify-center border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] text-center backdrop-blur-xl">
         <div className="flex items-baseline justify-center gap-2 leading-tight tracking-wide">
           <span className="font-editorial text-[18.5px] font-bold tracking-tight text-[var(--text-heading)]">
             Folio<span className="text-[var(--accent)]">Pro</span>
@@ -156,12 +175,23 @@ export function Sidebar({
             by Sir Unaib
           </span>
         </div>
+        {!readOnly && onOpenStudentsManager && (
+          <button
+            type="button"
+            onClick={onOpenStudentsManager}
+            className="absolute right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] md:hidden cursor-pointer"
+            title="Manage students"
+            aria-label="Manage students"
+          >
+            <Users className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {/* Subtle Active Filter Chip (only shown when filtered) */}
       {hasActiveFilter && (
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
-          <div className="flex min-w-0 items-center gap-1.5 text-xs">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
             {activeFilterLabel && (
               <span className="glass-pill truncate rounded-full px-2.5 py-0.5 font-medium text-[var(--text-heading)]">
                 {activeFilterLabel}
@@ -182,12 +212,19 @@ export function Sidebar({
                 {selectedSubject}
               </span>
             )}
+            {selectedStudentLabel && (
+              <span className="inline-flex max-w-[140px] items-center gap-1 truncate rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-medium text-[var(--accent-strong)]">
+                <Users className="h-3 w-3 shrink-0" />
+                <span className="truncate">For: {selectedStudentLabel}</span>
+              </span>
+            )}
           </div>
           <button
             type="button"
             onClick={() => {
               onSelectFilter('all');
               onSelectSubject(null);
+              onSelectStudentFilter?.(null);
             }}
             className="rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] cursor-pointer"
             title="Clear filter"
@@ -208,9 +245,11 @@ export function Sidebar({
             <p className="text-xs font-medium text-[var(--text-muted)]">
               {activeFilter === 'archive'
                 ? 'Archive is empty. Deleted notes stay here for 7 days.'
-                : 'No notes yet.'}
+                : readOnly
+                  ? 'No notes assigned yet.'
+                  : 'No notes yet.'}
             </p>
-            {activeFilter !== 'archive' && (
+            {!readOnly && activeFilter !== 'archive' && (
               <button
                 type="button"
                 onClick={onNewNote}
@@ -250,6 +289,8 @@ export function Sidebar({
                     note={note}
                     active={note.id === activeNoteId}
                     isArchiveView={activeFilter === 'archive'}
+                    readOnly={readOnly}
+                    students={students}
                     onSelect={() => onSelectNote(note.id)}
                     onTogglePin={() => onTogglePin(note.id, !note.pinned)}
                     onArchive={() => onArchiveNote(note.id)}
@@ -298,40 +339,44 @@ export function Sidebar({
                   Unfiled
                 </span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectFilter('archive');
-                  setFiltersOpen(false);
-                }}
-                className={navBtnCls(activeFilter === 'archive')}
-              >
-                <span className="flex items-center gap-2">
-                  <Archive className="h-3.5 w-3.5" />
-                  Archive (7d)
-                </span>
-                {archivedCount > 0 && (
-                  <span className="text-[10px] text-[var(--text-muted)]">
-                    {archivedCount}
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectFilter('archive');
+                    setFiltersOpen(false);
+                  }}
+                  className={navBtnCls(activeFilter === 'archive')}
+                >
+                  <span className="flex items-center gap-2">
+                    <Archive className="h-3.5 w-3.5" />
+                    Archive (7d)
                   </span>
-                )}
-              </button>
+                  {archivedCount > 0 && (
+                    <span className="text-[10px] text-[var(--text-muted)]">
+                      {archivedCount}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
 
             <div className="mt-2.5 flex items-center justify-between px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               <span>Folders</span>
-              <button
-                type="button"
-                onClick={() => setCreatingFolder((v) => !v)}
-                className="rounded p-0.5 hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] cursor-pointer"
-                title="New folder"
-                aria-label="New folder"
-              >
-                <FolderPlus className="h-3.5 w-3.5" />
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => setCreatingFolder((v) => !v)}
+                  className="rounded p-0.5 hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] cursor-pointer"
+                  title="New folder"
+                  aria-label="New folder"
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
-            {creatingFolder && (
+            {!readOnly && creatingFolder && (
               <form onSubmit={handleFolderSubmit} className="mt-1.5 px-1">
                 <input
                   autoFocus
@@ -369,18 +414,20 @@ export function Sidebar({
                       />
                       <span className="truncate">{folder.name}</span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteFolder(folder.id);
-                      }}
-                      className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
-                      title="Delete folder"
-                      aria-label={`Delete folder ${folder.name}`}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteFolder(folder.id);
+                        }}
+                        className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                        title="Delete folder"
+                        aria-label={`Delete folder ${folder.name}`}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -417,6 +464,54 @@ export function Sidebar({
                     );
                   })}
                 </div>
+              </div>
+            )}
+            {!readOnly && activeFilter !== 'archive' && onOpenStudentsManager && (
+              <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2">
+                <div className="mb-1.5 flex items-center justify-between px-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Students
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFiltersOpen(false);
+                      onOpenStudentsManager();
+                    }}
+                    className="text-[10px] font-semibold text-[var(--accent-strong)] hover:underline cursor-pointer"
+                  >
+                    + Add / Manage
+                  </button>
+                </div>
+                {students.length === 0 ? (
+                  <p className="px-2 py-1 text-[11px] text-[var(--text-muted)]">
+                    No students yet.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5 px-1">
+                    {students.map((stu) => {
+                      const active = selectedStudentId === stu.id;
+                      return (
+                        <button
+                          key={stu.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectStudentFilter?.(active ? null : stu.id);
+                            setFiltersOpen(false);
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${
+                            active
+                              ? 'bg-[var(--accent)] text-white'
+                              : 'glass-pill text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <Users className="h-2.5 w-2.5" />
+                          <span className="max-w-[100px] truncate">{stu.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -461,6 +556,22 @@ export function Sidebar({
               </span>
             )}
           </button>
+
+          {!readOnly && onOpenStudentsManager && (
+            <button
+              type="button"
+              onClick={onOpenStudentsManager}
+              className={`relative inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                selectedStudentId
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                  : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)]'
+              }`}
+              title={`Manage Students (${students.length})`}
+              aria-label="Manage students"
+            >
+              <Users className="h-3.5 w-3.5" />
+            </button>
+          )}
 
           <button
             type="button"
@@ -519,16 +630,18 @@ export function Sidebar({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onNewNote}
-          className="glass-btn-accent inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold cursor-pointer"
-          title="New Note (Alt+N)"
-          aria-label="New Note"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>New</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={onNewNote}
+            className="glass-btn-accent inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold cursor-pointer"
+            title="New Note (Alt+N)"
+            aria-label="New Note"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>New</span>
+          </button>
+        )}
       </div>
     </aside>
   );

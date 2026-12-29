@@ -213,11 +213,21 @@ export function useNotes() {
   }, [reloadMetas, rebuildSearchIndex]);
 
   const addNote = useCallback(
-    async (opts: { folderId?: string | null; subject?: string | null; title?: string } = {}) => {
+    async (
+      opts: {
+        folderId?: string | null;
+        subject?: string | null;
+        title?: string;
+        noteVisibility?: 'all' | 'selected' | 'private';
+        assignedStudentIds?: string[];
+      } = {},
+    ) => {
       const created = await createNote({
         folderId: opts.folderId ?? null,
         subject: opts.subject ?? null,
         title: opts.title ?? '',
+        noteVisibility: opts.noteVisibility,
+        assignedStudentIds: opts.assignedStudentIds,
       });
       setMetas((prev) => [created, ...prev]);
       setActiveNoteId(created.id);

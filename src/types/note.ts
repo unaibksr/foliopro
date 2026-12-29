@@ -13,12 +13,16 @@ export type SyncStatus =
   | 'error'
   | 'unconfigured';
 
+export type NoteVisibility = 'all' | 'selected' | 'private';
+
 export interface NoteMeta {
   id: string;
   title: string;
   snippet: string;
   folderId: string | null;
   subject?: string | null;
+  noteVisibility?: NoteVisibility;
+  assignedStudentIds?: string[];
   pinned: boolean;
   tags: string[];
   links: string[];

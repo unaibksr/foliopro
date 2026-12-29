@@ -1,5 +1,7 @@
-import { Pin, RotateCcw, Trash2 } from 'lucide-react';
+import { Lock, Pin, RotateCcw, Trash2, Users } from 'lucide-react';
+import type { StudentProfile } from '../../hooks/useUserRole';
 import type { NoteMeta } from '../../types/note';
+import { getAssignmentSummary } from '../../utils/assignments';
 import { getSubjectColor } from '../../utils/subjects';
 import { formatRelativeTime } from '../../utils/text';
 import { containsRtlScript } from '../../utils/urduNormalize';
@@ -8,6 +10,8 @@ interface NoteCardProps {
   note: NoteMeta;
   active: boolean;
   isArchiveView: boolean;
+  readOnly?: boolean;
+  students?: StudentProfile[];
   onSelect: () => void;
   onTogglePin: () => void;
   onArchive: () => void;
@@ -19,6 +23,8 @@ export function NoteCard({
   note,
   active,
   isArchiveView,
+  readOnly = false,
+  students = [],
   onSelect,
   onTogglePin,
   onArchive,
@@ -27,6 +33,7 @@ export function NoteCard({
 }: NoteCardProps) {
   const titleText = note.title.trim() || 'Untitled Note';
   const isRtlTitle = containsRtlScript(titleText);
+  const assignment = !readOnly ? getAssignmentSummary(note, students) : null;
 
   return (
     <div
@@ -85,7 +92,7 @@ export function NoteCard({
       )}
 
       <div className="mt-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {note.subject && (
             <span
               className="inline-flex max-w-[115px] items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10px] font-medium"
@@ -101,60 +108,84 @@ export function NoteCard({
               <span className="truncate">{note.subject}</span>
             </span>
           )}
+          {assignment && assignment.mode === 'selected' && (
+            <span
+              className="inline-flex max-w-[105px] items-center gap-1 truncate rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-strong)]"
+              title={
+                assignment.names.length > 0
+                  ? `Assigned to: ${assignment.names.join(', ')}`
+                  : 'Assigned to no active student'
+              }
+            >
+              <Users className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate">{assignment.label}</span>
+            </span>
+          )}
+          {assignment && assignment.mode === 'private' && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-secondary)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)] border border-[var(--border-subtle)]"
+              title="Teacher only (hidden from students)"
+            >
+              <Lock className="h-2.5 w-2.5 shrink-0" />
+              <span>Private</span>
+            </span>
+          )}
           <span className="text-[10.5px] text-[var(--text-muted)]">
             {formatRelativeTime(note.updatedAt)}
           </span>
         </div>
 
         {/* Hover Actions */}
-        <div
-          className="flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {isArchiveView ? (
-            <>
-              <button
-                type="button"
-                onClick={onRestore}
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-emerald-600 cursor-pointer"
-                title="Restore note"
-                aria-label="Restore note"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onDeleteForever}
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
-                title="Delete permanently"
-                aria-label="Delete permanently"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={onTogglePin}
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--accent)] cursor-pointer"
-                title={note.pinned ? 'Unpin' : 'Pin note'}
-                aria-label={note.pinned ? 'Unpin note' : 'Pin note'}
-              >
-                <Pin className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onArchive}
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
-                title="Move to 7-day Archive"
-                aria-label="Archive note"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </>
-          )}
-        </div>
+        {!readOnly && (
+          <div
+            className="flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {isArchiveView ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onRestore}
+                  className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-emerald-600 cursor-pointer"
+                  title="Restore note"
+                  aria-label="Restore note"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onDeleteForever}
+                  className="rounded p-1 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                  title="Delete permanently"
+                  aria-label="Delete permanently"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onTogglePin}
+                  className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--accent)] cursor-pointer"
+                  title={note.pinned ? 'Unpin' : 'Pin note'}
+                  aria-label={note.pinned ? 'Unpin note' : 'Pin note'}
+                >
+                  <Pin className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onArchive}
+                  className="rounded p-1 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                  title="Move to 7-day Archive"
+                  aria-label="Archive note"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

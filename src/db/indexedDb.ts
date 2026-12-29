@@ -8,6 +8,7 @@ import type {
   NoteBody,
   NoteMeta,
   NoteRevision,
+  NoteVisibility,
   PendingMedia,
   StudyCard,
 } from '../types/note';
@@ -366,6 +367,8 @@ export async function createNote(
     snippet: buildSnippet(plainText),
     folderId: partial.folderId ?? null,
     subject: partial.subject ?? null,
+    noteVisibility: partial.noteVisibility ?? 'all',
+    assignedStudentIds: partial.assignedStudentIds ?? [],
     pinned: partial.pinned ?? false,
     tags: partial.tags ?? [],
     links: partial.links ?? extractWikiLinkIds(content),
@@ -397,6 +400,8 @@ export interface UpdateNoteInput {
   plainText?: string;
   folderId?: string | null;
   subject?: string | null;
+  noteVisibility?: NoteVisibility;
+  assignedStudentIds?: string[];
   pinned?: boolean;
   tags?: string[];
   deleted?: boolean;
@@ -437,6 +442,14 @@ export async function updateNote(
         : existing.snippet,
     folderId: patch.folderId !== undefined ? patch.folderId : existing.folderId,
     subject: patch.subject !== undefined ? patch.subject : existing.subject,
+    noteVisibility:
+      patch.noteVisibility !== undefined
+        ? patch.noteVisibility
+        : existing.noteVisibility,
+    assignedStudentIds:
+      patch.assignedStudentIds !== undefined
+        ? patch.assignedStudentIds
+        : existing.assignedStudentIds,
     pinned: patch.pinned !== undefined ? patch.pinned : existing.pinned,
     tags: patch.tags !== undefined ? patch.tags : existing.tags,
     links:
@@ -471,6 +484,33 @@ export async function updateNote(
     broadcastDbChange('notes', id);
   }
   return { ...cleanMeta, ...nextBody };
+}
+
+export async function removeStudentFromAllNotes(studentId: string): Promise<void> {
+  const db = await getDb();
+  const tx = db.transaction('noteMeta', 'readwrite');
+  const store = tx.objectStore('noteMeta');
+  const all = await store.getAll();
+  let changed = false;
+
+  for (const meta of all) {
+    if (!meta.assignedStudentIds?.includes(studentId)) continue;
+    const nextIds = meta.assignedStudentIds.filter((id) => id !== studentId);
+    // Preserve 'selected' visibility so notes exclusive to this student stay safe
+    const nextVisibility: NoteVisibility =
+      meta.noteVisibility ?? (meta.assignedStudentIds.length > 0 ? 'selected' : 'all');
+    await store.put({
+      ...meta,
+      noteVisibility: nextVisibility,
+      assignedStudentIds: nextIds,
+      updatedAt: nextMonotonicTimestamp(),
+      synced: false,
+    });
+    changed = true;
+  }
+
+  await tx.done;
+  if (changed) broadcastDbChange('notes');
 }
 
 export async function softDeleteNote(id: string): Promise<NoteMeta | undefined> {

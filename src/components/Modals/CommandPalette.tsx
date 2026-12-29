@@ -18,6 +18,7 @@ interface CommandPaletteProps {
   open: boolean;
   notes: NoteMeta[];
   theme: ThemeMode;
+  readOnly?: boolean;
   onClose: () => void;
   onSelectNote: (id: string) => void;
   onNewNote: () => void;
@@ -30,6 +31,7 @@ export function CommandPalette({
   open,
   notes,
   theme,
+  readOnly = false,
   onClose,
   onSelectNote,
   onNewNote,
@@ -139,17 +141,19 @@ export function CommandPalette({
         {/* Quick Actions when query is empty */}
         {!query.trim() && (
           <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]/60 px-3 py-2">
-            <button
-              type="button"
-              onClick={() => {
-                onNewNote();
-                onClose();
-              }}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
-              New Note
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => {
+                  onNewNote();
+                  onClose();
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
+                New Note
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
