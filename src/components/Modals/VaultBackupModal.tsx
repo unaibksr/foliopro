@@ -409,35 +409,6 @@ export function VaultBackupModal({
                   </button>
                 </div>
 
-                {/* Active Color Theme Indicator */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-3 py-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                        activeStudentTheme ? activeStudentTheme.dotClass : 'bg-[var(--accent)]'
-                      }`}
-                    />
-                    <span className="truncate text-xs font-medium text-[var(--text-heading)]">
-                      {activeStudentTheme
-                        ? `${activeStudentTheme.label} Theme`
-                        : 'Editorial Amber'}
-                    </span>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
-                      activeStudentTheme
-                        ? activeStudentTheme.badgeClass
-                        : 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                    }`}
-                  >
-                    {activeStudentTheme && activeStudent
-                      ? `Active for ${activeStudent.name}`
-                      : isTeacher
-                        ? 'Default teacher palette'
-                        : 'Default student palette'}
-                  </span>
-                </div>
-
                 {/* Reading Typography Controls */}
                 {hasTypographyControls && (
                   <div className="mt-3.5 space-y-2.5 border-t border-[var(--border-subtle)] pt-3">

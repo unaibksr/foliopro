@@ -196,7 +196,7 @@ describe('BottomNav, SubjectGrid, and Settings role switcher', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('displays active Light/Dark and student color theme in Settings and allows switching theme', () => {
+  it('displays active Light/Dark theme in Settings without student color-theme banner and allows switching theme', () => {
     const onSetTheme = vi.fn();
 
     render(
@@ -224,8 +224,8 @@ describe('BottomNav, SubjectGrid, and Settings role switcher', () => {
 
     expect(lightCard).toHaveAttribute('aria-pressed', 'true');
     expect(darkCard).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('Red Theme')).toBeInTheDocument();
-    expect(screen.getByText('Active for 8 Red')).toBeInTheDocument();
+    expect(screen.queryByText('Red Theme')).toBeNull();
+    expect(screen.queryByText('Active for 8 Red')).toBeNull();
 
     fireEvent.click(darkCard);
     expect(onSetTheme).toHaveBeenCalledWith('dark');
