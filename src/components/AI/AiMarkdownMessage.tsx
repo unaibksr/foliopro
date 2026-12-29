@@ -8,11 +8,13 @@ import {
 interface AiMarkdownMessageProps {
   content: string;
   streaming?: boolean;
+  statusText?: string;
 }
 
 export function AiMarkdownMessage({
   content,
   streaming = false,
+  statusText,
 }: AiMarkdownMessageProps) {
   const [html, setHtml] = useState<string>('');
   const timerRef = useRef<number | null>(null);
@@ -62,7 +64,7 @@ export function AiMarkdownMessage({
   if (!content.trim()) {
     return (
       <span className="italic text-[var(--text-muted)]">
-        {streaming ? 'Thinking…' : ''}
+        {streaming ? statusText || 'Thinking…' : ''}
       </span>
     );
   }

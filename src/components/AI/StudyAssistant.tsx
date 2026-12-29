@@ -26,14 +26,48 @@ import {
 import type { AiChatMessage } from '../../types/note';
 import {
   extractStudyCardsFromAiReply,
+  generateOfflineStudyFallback,
+  getAiProviderLabel,
+  getSessionGroqKey,
   streamStudyReply,
   transcribeAudioBlob,
   type StudyContext,
 } from '../../services/aiService';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
 import { markdownToHtml } from '../../utils/markdown';
 import { isSpeechSupported, speakText, stopSpeaking } from '../../utils/speech';
 import { createId } from '../../utils/text';
 import { AiMarkdownMessage } from './AiMarkdownMessage';
+
+interface SpeechRecognitionResultLike {
+  readonly 0?: { readonly transcript?: string };
+}
+
+interface SpeechRecognitionEventLike {
+  readonly results?: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
+}
 
 const QUICK_CHIPS = [
   { label: 'Synonyms & Antonyms', prompt: 'Give simple meaning, easy word meanings, synonyms, antonyms, and an example for this.' },
@@ -74,9 +108,11 @@ export function StudyAssistant({
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [selectionChip, setSelectionChip] = useState(initialSelection || '');
+  const [statusText, setStatusText] = useState('');
 
   const abortRef = useRef<AbortController | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const speechRecRef = useRef<SpeechRecognitionLike | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -106,17 +142,31 @@ export function StudyAssistant({
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
+      try {
+        speechRecRef.current?.stop();
+      } catch {
+        // ignore stop errors on unmount
+      }
       stopSpeaking();
     };
   }, []);
 
   const sendPrompt = useCallback(
-    async (rawPrompt: string, baseHistory?: AiChatMessage[]) => {
+    async (
+      rawPrompt: string,
+      baseHistory?: AiChatMessage[],
+      forceRetry = false,
+    ) => {
       const prompt = rawPrompt.trim();
       if (!prompt || streaming) return;
       setError(null);
+      setStatusText('Connecting to AI…');
 
       const historyBefore = baseHistory ?? messages;
+      const effectiveContext: StudyContext = {
+        ...context,
+        selection: selectionChip || context.selection,
+      };
       const userMsg: AiChatMessage = {
         id: createId('msg'),
         role: 'user',
@@ -141,16 +191,22 @@ export function StudyAssistant({
       abortRef.current = controller;
 
       let assembled = '';
+      let receivedChunk = false;
       try {
         const result = await streamStudyReply({
           prompt,
           history: historyBefore,
-          context: {
-            ...context,
-            selection: selectionChip || context.selection,
-          },
+          context: effectiveContext,
           signal: controller.signal,
+          forceRetry,
+          onStatus: (status) => {
+            if (!receivedChunk) setStatusText(status);
+          },
           onChunk: (delta) => {
+            if (!receivedChunk) {
+              receivedChunk = true;
+              setStatusText('');
+            }
             assembled += delta;
             setMessages((prev) =>
               prev.map((m) =>
@@ -177,10 +233,24 @@ export function StudyAssistant({
           setMessages(partial);
           await saveAiChat(noteId, partial);
         } else {
-          setError(err instanceof Error ? err.message : 'AI request failed.');
-          setMessages(historyBefore);
+          const offlineText = generateOfflineStudyFallback(
+            prompt,
+            effectiveContext,
+          );
+          const fallbackMessages = nextList.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  content: offlineText,
+                  provider: 'offline-study-engine',
+                }
+              : m,
+          );
+          setMessages(fallbackMessages);
+          await saveAiChat(noteId, fallbackMessages);
         }
       } finally {
+        setStatusText('');
         setStreaming(false);
         abortRef.current = null;
       }
@@ -196,23 +266,82 @@ export function StudyAssistant({
     const actualIdx = messages.length - 1 - lastUserIdx;
     const lastUser = messages[actualIdx];
     const trimmedHistory = messages.slice(0, actualIdx);
-    void sendPrompt(lastUser.content, trimmedHistory);
+    void sendPrompt(lastUser.content, trimmedHistory, true);
   };
 
   const handleClear = async () => {
     abortRef.current?.abort();
     stopSpeaking();
+    setStatusText('');
     setMessages([]);
     setError(null);
     await clearAiChat(noteId);
   };
 
   const handleToggleVoice = async () => {
+    if (recording && speechRecRef.current) {
+      try {
+        speechRecRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+      speechRecRef.current = null;
+      setRecording(false);
+      return;
+    }
     if (recording && recorderRef.current) {
       recorderRef.current.stop();
       setRecording(false);
       return;
     }
+
+    // Use free built-in browser SpeechRecognition when no Whisper proxy or Groq key is configured
+    const hasCloudTranscribe =
+      isSupabaseConfigured() || Boolean(getSessionGroqKey());
+    if (!hasCloudTranscribe) {
+      const RecognitionCtor = getSpeechRecognitionCtor();
+      if (RecognitionCtor) {
+        try {
+          const recognition = new RecognitionCtor();
+          recognition.lang =
+            (typeof document !== 'undefined' && document.documentElement.lang) ||
+            (typeof navigator !== 'undefined' && navigator.language) ||
+            'en-US';
+          recognition.continuous = false;
+          recognition.interimResults = false;
+          recognition.onresult = (event) => {
+            const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+            if (transcript) {
+              setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+            }
+          };
+          recognition.onerror = (event) => {
+            setError(
+              event.error === 'not-allowed'
+                ? 'Microphone permission denied.'
+                : 'Speech recognition could not capture audio.',
+            );
+            speechRecRef.current = null;
+            setRecording(false);
+          };
+          recognition.onend = () => {
+            speechRecRef.current = null;
+            setRecording(false);
+          };
+          speechRecRef.current = recognition;
+          setError(null);
+          setRecording(true);
+          recognition.start();
+          return;
+        } catch {
+          speechRecRef.current = null;
+          setRecording(false);
+          setError('Could not start browser speech recognition.');
+          return;
+        }
+      }
+    }
+
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('Microphone capture is not supported in this browser.');
       return;
@@ -402,6 +531,12 @@ export function StudyAssistant({
                       streaming &&
                       msg.id === messages[messages.length - 1]?.id
                     }
+                    statusText={
+                      streaming &&
+                      msg.id === messages[messages.length - 1]?.id
+                        ? statusText
+                        : undefined
+                    }
                   />
                 ) : (
                   <div dir="auto" className="whitespace-pre-wrap break-words">
@@ -487,15 +622,7 @@ export function StudyAssistant({
                     </button>
                     {msg.provider && (
                       <span className="text-[9.5px] text-[var(--text-muted)]/80">
-                        {msg.provider === 'gemini-session'
-                          ? 'Gemini'
-                          : msg.provider === 'supabase-edge'
-                            ? 'Cloud AI'
-                            : msg.provider === 'groq-session'
-                              ? 'Groq'
-                              : msg.provider === 'offline-study-engine'
-                                ? 'Offline Tutor'
-                                : 'Free AI'}
+                        {getAiProviderLabel(msg.provider)}
                       </span>
                     )}
                   </div>
@@ -534,7 +661,7 @@ export function StudyAssistant({
               ? 'Stop recording'
               : transcribing
                 ? 'Transcribing…'
-                : 'Voice input (Groq Whisper)'
+                : 'Voice input (Whisper / Browser Speech)'
           }
           aria-label="Voice input"
         >

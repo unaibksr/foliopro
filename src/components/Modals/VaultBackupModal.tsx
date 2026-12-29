@@ -24,10 +24,13 @@ import {
 } from '../../services/vaultBackupService';
 import { getSupabaseClient, isSupabaseConfigured } from '../../services/supabaseClient';
 import {
+  clearAiProviderCooldowns,
   getSessionGeminiKey,
   getSessionGroqKey,
+  getSessionOpenRouterKey,
   setSessionGeminiKey,
   setSessionGroqKey,
+  setSessionOpenRouterKey,
 } from '../../services/aiService';
 import type { StudentProfile, UserRole } from '../../hooks/useUserRole';
 
@@ -64,6 +67,9 @@ export function VaultBackupModal({
 
   const [geminiKey, setGeminiKey] = useState(() => getSessionGeminiKey());
   const [groqKey, setGroqKey] = useState(() => getSessionGroqKey());
+  const [openRouterKey, setOpenRouterKey] = useState(() =>
+    getSessionOpenRouterKey(),
+  );
 
   const [authEmail, setAuthEmail] = useState('');
   const [authSent, setAuthSent] = useState(false);
@@ -161,6 +167,8 @@ export function VaultBackupModal({
     e.preventDefault();
     setSessionGeminiKey(geminiKey.trim());
     setSessionGroqKey(groqKey.trim());
+    setSessionOpenRouterKey(openRouterKey.trim());
+    clearAiProviderCooldowns();
     setStatusMsg('Session API keys saved (cleared automatically when tab closes).');
   };
 
@@ -455,7 +463,7 @@ export function VaultBackupModal({
                 type="password"
                 value={geminiKey}
                 onChange={(e) => setGeminiKey(e.target.value)}
-                placeholder="AIza… (optional — falls back to Edge Function / Free AI)"
+                placeholder="AIza… (optional — falls back to Edge Function / Multi-Provider Free AI)"
                 className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent)]"
               />
             </div>
@@ -468,6 +476,18 @@ export function VaultBackupModal({
                 value={groqKey}
                 onChange={(e) => setGroqKey(e.target.value)}
                 placeholder="gsk_… (never bundled — stored only in this tab session)"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[var(--text-primary)]">
+                OpenRouter API Key (Optional free auto-router fallback)
+              </label>
+              <input
+                type="password"
+                value={openRouterKey}
+                onChange={(e) => setOpenRouterKey(e.target.value)}
+                placeholder="sk-or-… (free openrouter/free auto-router — optional)"
                 className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent)]"
               />
             </div>
