@@ -617,11 +617,11 @@ export function App() {
         }`}
       >
         {loading ? (
-          <div className="glass-panel flex flex-1 items-center justify-center text-xs text-[var(--text-muted)] md:rounded-2xl">
+          <div className="glass-panel glass-shell-panel flex flex-1 items-center justify-center text-xs text-[var(--text-muted)] md:rounded-2xl">
             Loading your study vault…
           </div>
         ) : !displayedNote ? (
-          <div className="glass-panel flex flex-1 flex-col items-center justify-center p-8 text-center md:rounded-2xl">
+          <div className="glass-panel glass-shell-panel flex flex-1 flex-col items-center justify-center p-8 text-center md:rounded-2xl">
             <h2 className="font-editorial text-2xl font-bold text-[var(--text-heading)]">
               {isStudent
                 ? activeStudent
@@ -649,8 +649,8 @@ export function App() {
           <div className="flex min-h-0 flex-1 overflow-hidden md:gap-2.5">
             {/* Editor Frosted Glass Sheet */}
             <div
-              className={`glass-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
-                fullscreen ? 'rounded-none border-0' : 'md:rounded-2xl'
+              className={`glass-panel glass-shell-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
+                fullscreen ? 'is-fullscreen' : 'md:rounded-2xl'
               }`}
             >
               {/* Editor Header */}

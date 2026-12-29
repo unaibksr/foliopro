@@ -178,6 +178,19 @@ body,
   box-shadow: var(--glass-specular), var(--shadow-glass);
 }
 
+@media (max-width: 767px) {
+  .glass-shell-panel {
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+.glass-shell-panel.is-fullscreen {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 .glass-surface {
   background: var(--glass-bg-soft);
   -webkit-backdrop-filter: blur(24px) saturate(175%);

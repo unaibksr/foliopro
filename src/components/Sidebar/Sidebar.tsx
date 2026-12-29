@@ -164,7 +164,7 @@ export function Sidebar({
     }`;
 
   return (
-    <aside className="glass-panel no-print relative flex h-full w-full flex-col overflow-hidden md:rounded-2xl">
+    <aside className="glass-panel glass-shell-panel no-print relative flex h-full w-full flex-col overflow-hidden md:rounded-2xl">
       {/* Centered Signature Brand Header */}
       <div className="grid grid-cols-[2.25rem_1fr_2.25rem] items-center border-b border-[var(--border-subtle)] bg-[var(--glass-bg-soft)] px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl md:flex md:items-center md:justify-center md:px-4">
         <div className="md:hidden" aria-hidden="true" />
