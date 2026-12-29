@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -26,6 +26,10 @@ export function RoleGateModal({
   onSelectStudent,
 }: RoleGateModalProps) {
   const [step, setStep] = useState<'role' | 'student'>('role');
+
+  useEffect(() => {
+    if (open) setStep('role');
+  }, [open]);
 
   if (!open) return null;
 

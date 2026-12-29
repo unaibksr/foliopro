@@ -12,15 +12,6 @@ const ROLE_KEY = 'foliopro.role.v1';
 const STUDENTS_KEY = 'foliopro.students.v1';
 const ACTIVE_STUDENT_KEY = 'foliopro.activeStudentId.v1';
 
-function readStoredRole(): UserRole | null {
-  try {
-    const val = localStorage.getItem(ROLE_KEY);
-    return val === 'teacher' || val === 'student' ? val : null;
-  } catch {
-    return null;
-  }
-}
-
 function readStoredStudents(): StudentProfile[] {
   try {
     const raw = localStorage.getItem(STUDENTS_KEY);
@@ -40,14 +31,6 @@ function readStoredStudents(): StudentProfile[] {
   }
 }
 
-function readStoredActiveStudentId(): string | null {
-  try {
-    return localStorage.getItem(ACTIVE_STUDENT_KEY) || null;
-  } catch {
-    return null;
-  }
-}
-
 function createStudentId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `stu_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -56,23 +39,18 @@ function createStudentId(): string {
 }
 
 export function useUserRole() {
-  const [role, setRole] = useState<UserRole | null>(() => readStoredRole());
+  const [role, setRole] = useState<UserRole | null>(null);
   const [students, setStudents] = useState<StudentProfile[]>(() => readStoredStudents());
-  const [activeStudentId, setActiveStudentId] = useState<string | null>(() =>
-    readStoredActiveStudentId(),
-  );
+  const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
-      if (role) {
-        localStorage.setItem(ROLE_KEY, role);
-      } else {
-        localStorage.removeItem(ROLE_KEY);
-      }
+      localStorage.removeItem(ROLE_KEY);
+      localStorage.removeItem(ACTIVE_STUDENT_KEY);
     } catch {
       // ignore storage quota / privacy errors
     }
-  }, [role]);
+  }, []);
 
   useEffect(() => {
     try {
@@ -81,18 +59,6 @@ export function useUserRole() {
       // ignore
     }
   }, [students]);
-
-  useEffect(() => {
-    try {
-      if (activeStudentId) {
-        localStorage.setItem(ACTIVE_STUDENT_KEY, activeStudentId);
-      } else {
-        localStorage.removeItem(ACTIVE_STUDENT_KEY);
-      }
-    } catch {
-      // ignore
-    }
-  }, [activeStudentId]);
 
   const activeStudent = useMemo(
     () => students.find((s) => s.id === activeStudentId) ?? null,
