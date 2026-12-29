@@ -136,13 +136,22 @@ describe('useUserRole and RoleGateModal', () => {
     expect(localStorage.getItem('foliopro.dismissedDefaultStudents.v1')).toBeNull();
   });
 
-  it('infers red, purple, and orange themes for built-in and custom names and returns null otherwise', () => {
+  it('infers all 8 color themes and gives every student a deterministic palette', () => {
     expect(inferStudentTheme('8 Red')).toBe('red');
     expect(inferStudentTheme('7 Red')).toBe('red');
     expect(inferStudentTheme('Six Purple')).toBe('purple');
     expect(inferStudentTheme('4 orange')).toBe('orange');
+    expect(inferStudentTheme('5 Blue')).toBe('blue');
+    expect(inferStudentTheme('7 Green')).toBe('green');
+    expect(inferStudentTheme('9 Pink')).toBe('pink');
+    expect(inferStudentTheme('3 Teal')).toBe('teal');
+    expect(inferStudentTheme('2 Yellow')).toBe('yellow');
     expect(inferStudentTheme('Ali')).toBeNull();
-    expect(getStudentTheme({ name: 'Ali' })).toBeNull();
+    expect(getStudentTheme(null)).toBeNull();
+    const aliFirst = getStudentTheme({ name: 'Ali' });
+    const aliSecond = getStudentTheme({ name: 'ali' });
+    expect(aliFirst).not.toBeNull();
+    expect(aliFirst?.key).toBe(aliSecond?.key);
     expect(getStudentTheme({ name: '7 Red' })?.key).toBe('red');
   });
 
