@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
@@ -33,13 +34,14 @@ import type {
   NoteMeta,
 } from '../../types/note';
 import { processAndStoreImage } from '../../services/imageService';
-import { looksLikeMarkdownOrLatex, markdownToHtml } from '../../utils/markdown';
+import { markdownToHtml } from '../../utils/markdown';
 import { curatedLowlight } from './extensions/curatedLowlight';
 import { MathBlock, MathInline, type MathEditPayload } from './extensions/MathExtension';
 import { ClozeExtension } from './extensions/ClozeExtension';
 import { WikiLinkExtension } from './extensions/WikiLinkExtension';
 import { ResizableImage } from './extensions/ResizableImage';
 import { BlockDirectionExtension } from './extensions/BlockDirectionExtension';
+import { MobileMarkdownPaste } from './extensions/MobileMarkdownPaste';
 import {
   SMART_DECORATIONS_KEY,
   SmartDecorations,
@@ -149,6 +151,9 @@ export const RichTextEditor = forwardRef<
     });
   }, []);
 
+  const editorRef = useRef<Editor | null>(null);
+  const programmaticUpdateRef = useRef(false);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -190,6 +195,9 @@ export const RichTextEditor = forwardRef<
         colonHighlights: appearance.colonHighlights,
         quoteHighlights: appearance.quoteHighlights,
       }),
+      MobileMarkdownPaste.configure({
+        isProgrammaticUpdate: () => programmaticUpdateRef.current,
+      }),
     ],
     content,
     editable: !readOnly,
@@ -204,21 +212,10 @@ export const RichTextEditor = forwardRef<
           if (imgFile) {
             event.preventDefault();
             void processAndStoreImage(imgFile, noteIdRef.current).then((src) => {
-              editor?.chain().focus().setImage({ src }).run();
+              editorRef.current?.chain().focus().setImage({ src }).run();
             });
             return true;
           }
-        }
-        const plain = event.clipboardData?.getData('text/plain') || '';
-        const html = event.clipboardData?.getData('text/html') || '';
-        if (!html && looksLikeMarkdownOrLatex(plain)) {
-          event.preventDefault();
-          void markdownToHtml(plain, { forEditor: true }).then((converted) => {
-            if (converted && editor) {
-              editor.chain().focus().insertContent(converted).run();
-            }
-          });
-          return true;
         }
         return false;
       },
@@ -232,7 +229,7 @@ export const RichTextEditor = forwardRef<
           if (imgFile) {
             event.preventDefault();
             void processAndStoreImage(imgFile, noteIdRef.current).then((src) => {
-              editor?.chain().focus().setImage({ src }).run();
+              editorRef.current?.chain().focus().setImage({ src }).run();
             });
             return true;
           }
@@ -256,6 +253,7 @@ export const RichTextEditor = forwardRef<
       detectTriggers(ed);
     },
   });
+  editorRef.current = editor;
 
   const flushSaveInternal = useCallback((ed: typeof editor) => {
     if (!ed || !dirtyRef.current) return;
@@ -383,7 +381,12 @@ export const RichTextEditor = forwardRef<
         saveTimerRef.current = null;
       }
       lastEmittedHtmlRef.current = content;
-      editor.commands.setContent(content || '<p></p>', { emitUpdate: false });
+      programmaticUpdateRef.current = true;
+      try {
+        editor.commands.setContent(content || '<p></p>', { emitUpdate: false });
+      } finally {
+        programmaticUpdateRef.current = false;
+      }
       emitHeadings(editor);
       return;
     }
@@ -395,14 +398,24 @@ export const RichTextEditor = forwardRef<
         const deferTimer = window.setTimeout(() => {
           if (!dirtyRef.current && content !== editor.getHTML()) {
             lastEmittedHtmlRef.current = content;
-            editor.commands.setContent(content || '<p></p>', { emitUpdate: false });
+            programmaticUpdateRef.current = true;
+            try {
+              editor.commands.setContent(content || '<p></p>', { emitUpdate: false });
+            } finally {
+              programmaticUpdateRef.current = false;
+            }
             emitHeadings(editor);
           }
         }, REMOTE_DEFER_WINDOW_MS);
         return () => window.clearTimeout(deferTimer);
       }
       lastEmittedHtmlRef.current = content;
-      editor.commands.setContent(content || '<p></p>', { emitUpdate: false });
+      programmaticUpdateRef.current = true;
+      try {
+        editor.commands.setContent(content || '<p></p>', { emitUpdate: false });
+      } finally {
+        programmaticUpdateRef.current = false;
+      }
       emitHeadings(editor);
     }
   }, [editor, noteId, content, emitHeadings]);
@@ -467,7 +480,12 @@ export const RichTextEditor = forwardRef<
     () => ({
       insertHtml(html: string) {
         if (!editor) return;
-        editor.chain().focus('end').insertContent(html).run();
+        programmaticUpdateRef.current = true;
+        try {
+          editor.chain().focus('end').insertContent(html).run();
+        } finally {
+          programmaticUpdateRef.current = false;
+        }
         dirtyRef.current = true;
         flushSaveInternal(editor);
       },
@@ -481,7 +499,12 @@ export const RichTextEditor = forwardRef<
         );
         const converted = await markdownToHtml(plain, { forEditor: true });
         if (converted) {
-          editor.commands.setContent(converted, { emitUpdate: true });
+          programmaticUpdateRef.current = true;
+          try {
+            editor.commands.setContent(converted, { emitUpdate: true });
+          } finally {
+            programmaticUpdateRef.current = false;
+          }
           dirtyRef.current = true;
           flushSaveInternal(editor);
         }
