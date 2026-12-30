@@ -11,6 +11,7 @@ import {
   FileJson,
   GraduationCap,
   KeyRound,
+  Lock,
   LogOut,
   Moon,
   Palette,
@@ -56,6 +57,11 @@ interface VaultBackupModalProps {
   role: UserRole | null;
   activeStudent: StudentProfile | null;
   students: StudentProfile[];
+  allowedNoteIds?: Set<string>;
+  hasTeacherPin?: boolean;
+  onSetTeacherPin?: (pin: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  onClearTeacherPin?: () => void;
+  onVerifyTeacherPin?: (pin: string) => Promise<boolean>;
   theme?: ThemeMode;
   fontFamily?: EditorFontFamily;
   fontScale?: number;
@@ -80,6 +86,11 @@ export function VaultBackupModal({
   role,
   activeStudent,
   students,
+  allowedNoteIds,
+  hasTeacherPin = false,
+  onSetTeacherPin,
+  onClearTeacherPin,
+  onVerifyTeacherPin,
   theme = 'light',
   fontFamily = 'serif',
   fontScale = 16,
@@ -116,6 +127,12 @@ export function VaultBackupModal({
   const [studentError, setStudentError] = useState<string | null>(null);
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [editingStudentName, setEditingStudentName] = useState('');
+
+  const [pinDraft, setPinDraft] = useState('');
+  const [pinMsg, setPinMsg] = useState<string | null>(null);
+  const [showTeacherPinPrompt, setShowTeacherPinPrompt] = useState(false);
+  const [unlockPinInput, setUnlockPinInput] = useState('');
+  const [unlockPinError, setUnlockPinError] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -164,7 +181,9 @@ export function VaultBackupModal({
     setBusy(true);
     setStatusMsg(null);
     try {
-      const blob = await exportVaultAsZip();
+      const blob = await exportVaultAsZip(
+        allowedNoteIds ? { allowedNoteIds } : undefined,
+      );
       const date = new Date().toISOString().slice(0, 10);
       triggerDownload(blob, `foliopro-vault-${date}.zip`);
       setStatusMsg('Exported Markdown + media .zip backup.');
@@ -179,7 +198,9 @@ export function VaultBackupModal({
     setBusy(true);
     setStatusMsg(null);
     try {
-      const blob = await exportVaultAsJson();
+      const blob = await exportVaultAsJson(
+        allowedNoteIds ? { allowedNoteIds } : undefined,
+      );
       const date = new Date().toISOString().slice(0, 10);
       triggerDownload(blob, `foliopro-vault-${date}.json`);
       setStatusMsg('Exported full .json vault backup.');
@@ -542,6 +563,12 @@ export function VaultBackupModal({
                       type="button"
                       aria-pressed={isTeacher}
                       onClick={() => {
+                        if (!isTeacher && hasTeacherPin && onVerifyTeacherPin) {
+                          setShowTeacherPinPrompt((v) => !v);
+                          setUnlockPinInput('');
+                          setUnlockPinError(null);
+                          return;
+                        }
                         onSelectTeacher();
                         onClose();
                       }}
@@ -553,6 +580,9 @@ export function VaultBackupModal({
                     >
                       <PenLine className="h-3 w-3 shrink-0" />
                       <span>Teacher</span>
+                      {!isTeacher && hasTeacherPin && (
+                        <Lock className="h-2.5 w-2.5 shrink-0 opacity-75" />
+                      )}
                     </button>
 
                     {students.map((student) => {
@@ -595,6 +625,57 @@ export function VaultBackupModal({
                         ? 'Add a student below to switch to a student view.'
                         : 'No students available yet.'}
                     </p>
+                  )}
+
+                  {!isTeacher && showTeacherPinPrompt && onVerifyTeacherPin && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void onVerifyTeacherPin(unlockPinInput).then((ok) => {
+                          if (!ok) {
+                            setUnlockPinError('Incorrect Teacher PIN.');
+                            setUnlockPinInput('');
+                            return;
+                          }
+                          setShowTeacherPinPrompt(false);
+                          setUnlockPinInput('');
+                          setUnlockPinError(null);
+                          onSelectTeacher();
+                          onClose();
+                        });
+                      }}
+                      className="mt-2.5 space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-2.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <input
+                          autoFocus
+                          type="password"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={8}
+                          value={unlockPinInput}
+                          onChange={(e) => {
+                            setUnlockPinInput(e.target.value.replace(/\D/g, ''));
+                            if (unlockPinError) setUnlockPinError(null);
+                          }}
+                          placeholder="Enter Teacher PIN"
+                          aria-label="Teacher PIN to unlock"
+                          className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent)]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={unlockPinInput.length < 4}
+                          className="shrink-0 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-strong)] cursor-pointer disabled:opacity-50"
+                        >
+                          Unlock
+                        </button>
+                      </div>
+                      {unlockPinError && (
+                        <p className="text-[11px] text-rose-600 dark:text-rose-400">
+                          {unlockPinError}
+                        </p>
+                      )}
+                    </form>
                   )}
                 </div>
 
@@ -728,6 +809,80 @@ export function VaultBackupModal({
                           );
                         })}
                       </ul>
+                    )}
+
+                    {/* Optional Teacher PIN Lock */}
+                    {onSetTeacherPin && (
+                      <div className="mt-3.5 border-t border-[var(--border-subtle)] pt-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                            <Lock className="h-3 w-3 text-[var(--accent)]" />
+                            Teacher PIN Lock
+                          </span>
+                          <span className="text-[10.5px] text-[var(--text-muted)]">
+                            {hasTeacherPin ? 'Enabled' : 'Off'}
+                          </span>
+                        </div>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void onSetTeacherPin(pinDraft).then((res) => {
+                              if (!res.ok) {
+                                setPinMsg(res.error);
+                                return;
+                              }
+                              setPinDraft('');
+                              setPinMsg(
+                                hasTeacherPin
+                                  ? 'Teacher PIN updated.'
+                                  : 'Teacher PIN enabled.',
+                              );
+                            });
+                          }}
+                          className="mt-2 flex items-center gap-2"
+                        >
+                          <input
+                            type="password"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={8}
+                            value={pinDraft}
+                            onChange={(e) => {
+                              setPinDraft(e.target.value.replace(/\D/g, ''));
+                              if (pinMsg) setPinMsg(null);
+                            }}
+                            placeholder={
+                              hasTeacherPin ? 'New 4–8 digit PIN' : 'Set 4–8 digit PIN'
+                            }
+                            aria-label="Set Teacher PIN"
+                            className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent)]"
+                          />
+                          <button
+                            type="submit"
+                            className="shrink-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-heading)] hover:border-[var(--accent)] cursor-pointer"
+                          >
+                            {hasTeacherPin ? 'Change' : 'Set PIN'}
+                          </button>
+                          {hasTeacherPin && onClearTeacherPin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClearTeacherPin();
+                                setPinDraft('');
+                                setPinMsg('Teacher PIN removed.');
+                              }}
+                              className="shrink-0 rounded-xl px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </form>
+                        {pinMsg && (
+                          <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
+                            {pinMsg}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                 ) : (

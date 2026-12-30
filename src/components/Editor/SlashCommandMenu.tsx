@@ -7,6 +7,7 @@ import {
   Heading3,
   List,
   ListOrdered,
+  ListTodo,
   Minus,
   Quote,
   Sigma,
@@ -57,6 +58,13 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
     description: 'Ordered step-by-step list',
     keywords: ['ol', 'number', 'ordered', 'list'],
     icon: <ListOrdered className="h-4 w-4" />,
+  },
+  {
+    id: 'checklist',
+    label: 'Checklist',
+    description: 'Interactive to-do checkboxes',
+    keywords: ['todo', 'task', 'checklist', 'checkbox'],
+    icon: <ListTodo className="h-4 w-4 text-[var(--accent)]" />,
   },
   {
     id: 'cloze',

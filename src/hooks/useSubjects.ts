@@ -63,9 +63,14 @@ export function useSubjects() {
     );
   }, []);
 
+  const reloadSubjects = useCallback(() => {
+    setCustomSubjects(readStoredCustomSubjects());
+  }, []);
+
   return {
     customSubjects,
     addSubject,
     removeSubject,
+    reloadSubjects,
   };
 }

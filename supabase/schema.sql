@@ -44,6 +44,8 @@ create table if not exists public.notes (
   content text not null default '',
   folder_id text references public.folders (id) on delete set null,
   subject text,
+  note_visibility text not null default 'private',
+  assigned_student_ids text[] not null default '{}',
   pinned boolean not null default false,
   tags text[] not null default '{}',
   word_count integer not null default 0,
@@ -53,6 +55,12 @@ create table if not exists public.notes (
   deleted boolean not null default false,
   deleted_at bigint
 );
+
+-- Idempotent migration for existing databases created before student assignment sync
+alter table public.notes
+  add column if not exists note_visibility text not null default 'private';
+alter table public.notes
+  add column if not exists assigned_student_ids text[] not null default '{}';
 
 create index if not exists idx_notes_user_id on public.notes (user_id);
 create index if not exists idx_notes_folder_id on public.notes (folder_id);
@@ -216,6 +224,10 @@ declare
   v_window interval := make_interval(secs => p_window_seconds);
   v_rec public.ai_rate_limits%rowtype;
 begin
+  -- Prune expired windows older than 1 hour to prevent unbounded table growth
+  delete from public.ai_rate_limits
+  where window_start + interval '1 hour' < v_now;
+
   insert into public.ai_rate_limits (rate_key, window_start, request_count)
   values (p_key, v_now, 1)
   on conflict (rate_key) do update

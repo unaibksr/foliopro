@@ -349,6 +349,49 @@ body,
   border-bottom: 1px solid var(--border-subtle);
 }
 
+/* Interactive Checklist / Task Lists */
+.folio-editor .ProseMirror ul[data-type='taskList'] {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+}
+
+.folio-editor .ProseMirror ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.35rem 0;
+}
+
+.folio-editor .ProseMirror ul[data-type='taskList'] li > label {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.28em;
+  user-select: none;
+}
+
+.folio-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.folio-editor .ProseMirror ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.folio-editor .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.folio-editor .ProseMirror ul[data-type='taskList'] li[dir='rtl'] {
+  flex-direction: row-reverse;
+}
+
 .folio-editor .ProseMirror h2 {
   font-family: var(--font-serif);
   font-size: 1.45rem;

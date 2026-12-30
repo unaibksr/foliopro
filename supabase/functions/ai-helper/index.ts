@@ -7,6 +7,10 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 const RATE_LIMIT_PER_MIN = 24;
 const UPSTREAM_TIMEOUT_MS = 14_000;
 const KEYLESS_TIMEOUT_MS = 10_000;
+const MAX_REQUEST_BYTES = 64 * 1024;
+const MAX_SYSTEM_PROMPT_CHARS = 12_000;
+const MAX_PROMPT_CHARS = 8_000;
+const MAX_HISTORY_ITEM_CHARS = 4_000;
 
 const GEMINI_MODELS = [
   'gemini-2.5-flash',
@@ -30,11 +34,22 @@ interface ChatMessage {
   content: string;
 }
 
-function getCorsHeaders(origin: string | null): Record<string, string> {
-  const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
+function getAllowedOrigins(): string[] {
+  return (Deno.env.get('ALLOWED_ORIGINS') ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+function isOriginAllowed(origin: string | null): boolean {
+  const allowed = getAllowedOrigins();
+  if (allowed.length === 0) return true;
+  if (!origin) return false;
+  return allowed.includes(origin);
+}
+
+function getCorsHeaders(origin: string | null): Record<string, string> {
+  const allowed = getAllowedOrigins();
 
   const allowOrigin =
     allowed.length === 0
@@ -54,9 +69,13 @@ function getCorsHeaders(origin: string | null): Record<string, string> {
 }
 
 function getClientIp(req: Request): string {
+  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) return cfIp;
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
   const fwd = req.headers.get('x-forwarded-for');
   if (fwd) return fwd.split(',')[0].trim();
-  return req.headers.get('cf-connecting-ip') ?? 'unknown';
+  return 'unknown';
 }
 
 async function fetchWithTimeout(
@@ -273,7 +292,19 @@ Deno.serve(async (req: Request) => {
   const cors = getCorsHeaders(origin);
 
   if (req.method === 'OPTIONS') {
+    if (!isOriginAllowed(origin)) {
+      return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
+        status: 403,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+      });
+    }
     return new Response(null, { status: 204, headers: cors });
+  }
+  if (!isOriginAllowed(origin)) {
+    return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
+      status: 403,
+      headers: { ...cors, 'Content-Type': 'application/json' },
+    });
   }
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
@@ -282,9 +313,31 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  // Durable Postgres-backed per-IP rate limiting (24 req/min)
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const requireAuth = Deno.env.get('REQUIRE_AUTH') === 'true';
+  if (requireAuth) {
+    const authHeader = req.headers.get('authorization') ?? '';
+    const token = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    if (!token || !supabaseUrl || !serviceRoleKey) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+      });
+    }
+    const authClient = createClient(supabaseUrl, serviceRoleKey);
+    const { data: userData, error: authErr } = await authClient.auth.getUser(token);
+    if (authErr || !userData.user) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+      });
+    }
+  }
+
+  // Durable Postgres-backed per-IP rate limiting (24 req/min)
   if (supabaseUrl && serviceRoleKey) {
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const ip = getClientIp(req);
@@ -306,17 +359,42 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const body = (await req.json()) as {
+    const contentLength = Number(req.headers.get('content-length') ?? '0');
+    if (contentLength > MAX_REQUEST_BYTES) {
+      return new Response(
+        JSON.stringify({ error: 'Request payload too large (max 64 KB).' }),
+        {
+          status: 413,
+          headers: { ...cors, 'Content-Type': 'application/json' },
+        },
+      );
+    }
+
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+      return new Response(
+        JSON.stringify({ error: 'Request payload too large (max 64 KB).' }),
+        {
+          status: 413,
+          headers: { ...cors, 'Content-Type': 'application/json' },
+        },
+      );
+    }
+
+    const body = JSON.parse(rawBody) as {
       systemPrompt?: string;
       prompt?: string;
       history?: Array<{ role: string; content: string }>;
     };
 
-    const systemPrompt = String(body.systemPrompt ?? '');
-    const prompt = String(body.prompt ?? '');
+    const systemPrompt = String(body.systemPrompt ?? '').slice(
+      0,
+      MAX_SYSTEM_PROMPT_CHARS,
+    );
+    const prompt = String(body.prompt ?? '').slice(0, MAX_PROMPT_CHARS);
     const history = (body.history ?? []).slice(-10).map((m) => ({
       role: m.role === 'assistant' ? 'assistant' : 'user',
-      content: String(m.content ?? ''),
+      content: String(m.content ?? '').slice(0, MAX_HISTORY_ITEM_CHARS),
     }));
 
     const chatMessages: ChatMessage[] = [

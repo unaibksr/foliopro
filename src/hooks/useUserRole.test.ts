@@ -220,4 +220,61 @@ describe('useUserRole and RoleGateModal', () => {
       'border-orange-500/30',
     );
   });
+
+  it('supports optional Teacher PIN set, verify, and clear', async () => {
+    const { result } = renderHook(() => useUserRole());
+    expect(result.current.hasTeacherPin).toBe(false);
+
+    let badRes: { ok: boolean; error?: string } = { ok: false };
+    await act(async () => {
+      badRes = await result.current.setTeacherPin('12');
+    });
+    expect(badRes.ok).toBe(false);
+
+    let okRes: { ok: boolean } = { ok: false };
+    await act(async () => {
+      okRes = await result.current.setTeacherPin('1234');
+    });
+    expect(okRes.ok).toBe(true);
+    expect(result.current.hasTeacherPin).toBe(true);
+
+    expect(await result.current.verifyTeacherPin('9999')).toBe(false);
+    expect(await result.current.verifyTeacherPin('1234')).toBe(true);
+
+    act(() => {
+      result.current.clearTeacherPin();
+    });
+    expect(result.current.hasTeacherPin).toBe(false);
+  });
+
+  it('prompts for Teacher PIN in RoleGateModal when enabled', async () => {
+    const onSelectTeacher = vi.fn();
+    const onVerifyTeacherPin = vi.fn(async (pin: string) => pin === '4321');
+
+    render(
+      createElement(RoleGateModal, {
+        open: true,
+        students: [],
+        hasTeacherPin: true,
+        onVerifyTeacherPin,
+        onSelectTeacher,
+        onSelectStudent: vi.fn(),
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /I'm a Teacher/i }));
+    expect(onSelectTeacher).not.toHaveBeenCalled();
+
+    const input = screen.getByLabelText('Teacher PIN');
+    fireEvent.change(input, { target: { value: '0000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Unlock Teacher Mode/i }));
+    expect(await screen.findByText(/Incorrect Teacher PIN/i)).toBeInTheDocument();
+    expect(onSelectTeacher).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: '4321' } });
+    fireEvent.click(screen.getByRole('button', { name: /Unlock Teacher Mode/i }));
+    await vi.waitFor(() => {
+      expect(onSelectTeacher).toHaveBeenCalledTimes(1);
+    });
+  });
 });

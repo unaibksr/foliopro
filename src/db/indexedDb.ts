@@ -623,6 +623,8 @@ export async function applyRemoteNoteWithConflictCheck(
     content: string;
     folderId: string | null;
     subject?: string | null;
+    noteVisibility?: NoteVisibility;
+    assignedStudentIds?: string[];
     pinned: boolean;
     tags: string[];
     wordCount?: number;
@@ -681,8 +683,9 @@ export async function applyRemoteNoteWithConflictCheck(
     snippet: buildSnippet(plainText),
     folderId: remote.folderId,
     subject: remote.subject ?? null,
-    noteVisibility: existing?.noteVisibility ?? 'private',
-    assignedStudentIds: existing?.assignedStudentIds ?? [],
+    noteVisibility: remote.noteVisibility ?? existing?.noteVisibility ?? 'private',
+    assignedStudentIds:
+      remote.assignedStudentIds ?? existing?.assignedStudentIds ?? [],
     pinned: remote.pinned,
     tags: remote.tags ?? [],
     links: extractWikiLinkIds(remote.content),
@@ -838,10 +841,11 @@ export async function savePendingMedia(
   noteId: string,
   blob: Blob,
   mimeType = blob.type || 'image/webp',
+  customId?: string,
 ): Promise<PendingMedia> {
   const db = await getDb();
   const record: PendingMedia = {
-    id: createId('media'),
+    id: customId || createId('media'),
     noteId,
     blob,
     mimeType,

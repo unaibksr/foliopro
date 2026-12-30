@@ -15,7 +15,7 @@ import {
   permanentlyDeleteNote,
   updateNote,
 } from '../db/indexedDb';
-import type { ConflictNotice, Folder, SyncStatus } from '../types/note';
+import type { ConflictNotice, Folder, NoteVisibility, SyncStatus } from '../types/note';
 import {
   FOLIO_MEDIA_PREFIX,
   revokeCachedMediaUrl,
@@ -59,6 +59,8 @@ interface RemoteNoteFullRow {
   content: string;
   folder_id: string | null;
   subject: string | null;
+  note_visibility?: NoteVisibility | null;
+  assigned_student_ids?: string[] | null;
   pinned: boolean;
   tags: string[] | null;
   word_count: number | null;
@@ -420,6 +422,8 @@ class FolioSyncService {
         content: n.content,
         folder_id: n.folderId,
         subject: n.subject ?? null,
+        note_visibility: n.noteVisibility ?? 'private',
+        assigned_student_ids: n.assignedStudentIds ?? [],
         pinned: n.pinned,
         tags: n.tags,
         word_count: n.wordCount,
@@ -461,6 +465,8 @@ class FolioSyncService {
                 content: n.content,
                 folder_id: n.folderId,
                 subject: n.subject ?? null,
+                note_visibility: n.noteVisibility ?? 'private',
+                assigned_student_ids: n.assignedStudentIds ?? [],
                 pinned: n.pinned,
                 tags: n.tags,
                 word_count: n.wordCount,
@@ -578,7 +584,7 @@ class FolioSyncService {
       const { data: fullData, error: fullError } = await supabase
         .from('notes')
         .select(
-          'id, title, content, folder_id, subject, pinned, tags, word_count, reading_time, updated_at, server_updated_at, deleted, deleted_at',
+          'id, title, content, folder_id, subject, note_visibility, assigned_student_ids, pinned, tags, word_count, reading_time, updated_at, server_updated_at, deleted, deleted_at',
         )
         .eq('user_id', userId)
         .in('id', idChunk);
@@ -591,6 +597,10 @@ class FolioSyncService {
           content: row.content,
           folderId: row.folder_id,
           subject: row.subject,
+          noteVisibility: row.note_visibility ?? undefined,
+          assignedStudentIds: Array.isArray(row.assigned_student_ids)
+            ? row.assigned_student_ids
+            : undefined,
           pinned: Boolean(row.pinned),
           tags: row.tags ?? [],
           wordCount: row.word_count ?? undefined,

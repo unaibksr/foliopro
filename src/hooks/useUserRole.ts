@@ -21,6 +21,38 @@ const ROLE_KEY = 'foliopro.role.v1';
 const STUDENTS_KEY = 'foliopro.students.v1';
 const ACTIVE_STUDENT_KEY = 'foliopro.activeStudentId.v1';
 const DISMISSED_DEFAULTS_KEY = 'foliopro.dismissedDefaultStudents.v1';
+const TEACHER_PIN_HASH_KEY = 'foliopro.teacherPinHash.v1';
+
+async function hashTeacherPin(pin: string): Promise<string> {
+  const salted = `foliopro-pin-v1:${pin}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+    const data = new TextEncoder().encode(salted);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  // Deterministic FNV-1a fallback when SubtleCrypto is unavailable
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5 ^ 0x9e3779b9;
+  for (let i = 0; i < salted.length; i++) {
+    const c = salted.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `fnv:${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+function readTeacherPinHash(): string | null {
+  try {
+    const raw = localStorage.getItem(TEACHER_PIN_HASH_KEY);
+    return raw && raw.trim().length > 0 ? raw : null;
+  } catch {
+    return null;
+  }
+}
 
 function readDismissedDefaultIds(): Set<string> {
   try {
@@ -117,6 +149,9 @@ export function useUserRole() {
   const [role, setRole] = useState<UserRole | null>(null);
   const [students, setStudents] = useState<StudentProfile[]>(() => readStoredStudents());
   const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
+  const [teacherPinHash, setTeacherPinHash] = useState<string | null>(() =>
+    readTeacherPinHash(),
+  );
   const studentsRef = useRef(students);
   studentsRef.current = students;
 
@@ -228,6 +263,49 @@ export function useUserRole() {
     setActiveStudentId(null);
   }, []);
 
+  const reloadStudents = useCallback(() => {
+    setStudents(readStoredStudents());
+  }, []);
+
+  const setTeacherPin = useCallback(
+    async (
+      rawPin: string,
+    ): Promise<{ ok: true } | { ok: false; error: string }> => {
+      const pin = rawPin.trim();
+      if (!/^\d{4,8}$/.test(pin)) {
+        return { ok: false, error: 'PIN must be 4 to 8 digits.' };
+      }
+      const hash = await hashTeacherPin(pin);
+      try {
+        localStorage.setItem(TEACHER_PIN_HASH_KEY, hash);
+      } catch {
+        return { ok: false, error: 'Unable to save PIN in browser storage.' };
+      }
+      setTeacherPinHash(hash);
+      return { ok: true };
+    },
+    [],
+  );
+
+  const clearTeacherPin = useCallback(() => {
+    try {
+      localStorage.removeItem(TEACHER_PIN_HASH_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setTeacherPinHash(null);
+  }, []);
+
+  const verifyTeacherPin = useCallback(
+    async (rawPin: string): Promise<boolean> => {
+      const stored = teacherPinHash ?? readTeacherPinHash();
+      if (!stored) return true;
+      const hash = await hashTeacherPin(rawPin.trim());
+      return hash === stored;
+    },
+    [teacherPinHash],
+  );
+
   return {
     role,
     isTeacher,
@@ -235,11 +313,16 @@ export function useUserRole() {
     needsRoleSelection,
     students,
     activeStudent,
+    hasTeacherPin: Boolean(teacherPinHash),
     selectTeacher,
     selectStudent,
     addStudent,
     renameStudent,
     removeStudent,
+    reloadStudents,
+    setTeacherPin,
+    clearTeacherPin,
+    verifyTeacherPin,
     switchRole,
   };
 }

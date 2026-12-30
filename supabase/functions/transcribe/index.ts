@@ -4,12 +4,24 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 
 const RATE_LIMIT_PER_MIN = 20;
+const MAX_AUDIO_BYTES = 15 * 1024 * 1024; // 15 MB
 
-function getCorsHeaders(origin: string | null): Record<string, string> {
-  const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
+function getAllowedOrigins(): string[] {
+  return (Deno.env.get('ALLOWED_ORIGINS') ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+function isOriginAllowed(origin: string | null): boolean {
+  const allowed = getAllowedOrigins();
+  if (allowed.length === 0) return true;
+  if (!origin) return false;
+  return allowed.includes(origin);
+}
+
+function getCorsHeaders(origin: string | null): Record<string, string> {
+  const allowed = getAllowedOrigins();
 
   const allowOrigin =
     allowed.length === 0
@@ -27,16 +39,33 @@ function getCorsHeaders(origin: string | null): Record<string, string> {
 }
 
 function getClientIp(req: Request): string {
+  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) return cfIp;
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
   const fwd = req.headers.get('x-forwarded-for');
   if (fwd) return fwd.split(',')[0].trim();
-  return req.headers.get('cf-connecting-ip') ?? 'unknown';
+  return 'unknown';
 }
 
 Deno.serve(async (req: Request) => {
-  const cors = getCorsHeaders(req.headers.get('origin'));
+  const origin = req.headers.get('origin');
+  const cors = getCorsHeaders(origin);
 
   if (req.method === 'OPTIONS') {
+    if (!isOriginAllowed(origin)) {
+      return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
+        status: 403,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+      });
+    }
     return new Response(null, { status: 204, headers: cors });
+  }
+  if (!isOriginAllowed(origin)) {
+    return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
+      status: 403,
+      headers: { ...cors, 'Content-Type': 'application/json' },
+    });
   }
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
@@ -47,6 +76,28 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const requireAuth = Deno.env.get('REQUIRE_AUTH') === 'true';
+  if (requireAuth) {
+    const authHeader = req.headers.get('authorization') ?? '';
+    const token = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    if (!token || !supabaseUrl || !serviceRoleKey) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+      });
+    }
+    const authClient = createClient(supabaseUrl, serviceRoleKey);
+    const { data: userData, error: authErr } = await authClient.auth.getUser(token);
+    if (authErr || !userData.user) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+      });
+    }
+  }
+
   if (supabaseUrl && serviceRoleKey) {
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const ip = getClientIp(req);
@@ -86,6 +137,30 @@ Deno.serve(async (req: Request) => {
         status: 400,
         headers: { ...cors, 'Content-Type': 'application/json' },
       });
+    }
+    if (file.size > MAX_AUDIO_BYTES) {
+      return new Response(
+        JSON.stringify({ error: 'Audio file exceeds 15 MB limit.' }),
+        {
+          status: 413,
+          headers: { ...cors, 'Content-Type': 'application/json' },
+        },
+      );
+    }
+    const mime = (file.type || '').toLowerCase();
+    const validMime =
+      !mime ||
+      mime.startsWith('audio/') ||
+      mime === 'video/webm' ||
+      mime === 'application/octet-stream';
+    if (!validMime) {
+      return new Response(
+        JSON.stringify({ error: 'Unsupported audio MIME type.' }),
+        {
+          status: 400,
+          headers: { ...cors, 'Content-Type': 'application/json' },
+        },
+      );
     }
 
     const forwardForm = new FormData();

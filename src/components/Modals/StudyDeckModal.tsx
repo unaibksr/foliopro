@@ -13,11 +13,13 @@ import {
   reviewStudyCard,
 } from '../../db/indexedDb';
 import type { StudyCard } from '../../types/note';
+import { AiMarkdownMessage } from '../AI/AiMarkdownMessage';
 
 interface StudyDeckModalProps {
   open: boolean;
   activeNoteId: string | null;
   allowedNoteIds?: Set<string>;
+  readOnly?: boolean;
   onClose: () => void;
   onCardsChanged: () => void;
 }
@@ -26,6 +28,7 @@ export function StudyDeckModal({
   open,
   activeNoteId,
   allowedNoteIds,
+  readOnly = false,
   onClose,
   onCardsChanged,
 }: StudyDeckModalProps) {
@@ -54,31 +57,82 @@ export function StudyDeckModal({
   const filtered = useMemo(() => {
     const now = Date.now();
     if (scope === 'due') return cards.filter((c) => c.nextReviewAt <= now);
+    const stableOrder = (a: StudyCard, b: StudyCard) =>
+      a.createdAt - b.createdAt || a.id.localeCompare(b.id);
     if (scope === 'note' && activeNoteId) {
-      return cards.filter((c) => c.noteId === activeNoteId);
+      return cards.filter((c) => c.noteId === activeNoteId).sort(stableOrder);
     }
-    return cards;
+    return [...cards].sort(stableOrder);
   }, [cards, scope, activeNoteId]);
 
   const current = filtered[index] ?? filtered[0] ?? null;
 
-  const handleGrade = async (correct: boolean) => {
-    if (!current) return;
-    await reviewStudyCard(current.id, correct);
-    await load();
-    onCardsChanged();
-    setRevealed(false);
-    setPickedOption(null);
-    setIndex((i) => (i + 1 >= filtered.length - 1 ? 0 : i));
-  };
+  const handleGrade = useCallback(
+    async (correct: boolean) => {
+      if (!current) return;
+      await reviewStudyCard(current.id, correct);
+      await load();
+      onCardsChanged();
+      setRevealed(false);
+      setPickedOption(null);
+      if (scope === 'due') {
+        setIndex((i) => (i >= filtered.length - 1 ? 0 : i));
+      } else {
+        setIndex((i) => (filtered.length > 1 ? (i + 1) % filtered.length : 0));
+      }
+    },
+    [current, load, onCardsChanged, scope, filtered.length],
+  );
 
   const handleDelete = async (id: string) => {
+    if (readOnly) return;
     await deleteStudyCard(id);
     await load();
     onCardsChanged();
     setRevealed(false);
     setPickedOption(null);
   };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (!current) return;
+
+      if (
+        e.key === ' ' &&
+        current.type === 'flashcard' &&
+        !revealed
+      ) {
+        e.preventDefault();
+        setRevealed(true);
+      } else if (revealed && e.key === '1') {
+        e.preventDefault();
+        void handleGrade(false);
+      } else if (revealed && e.key === '2') {
+        e.preventDefault();
+        void handleGrade(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, current, revealed, onClose, handleGrade]);
 
   if (!open) return null;
 
@@ -168,19 +222,22 @@ export function StudyDeckModal({
                   </span>
                   {current.subject && <span>· {current.subject}</span>}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void handleDelete(current.id)}
-                  className="rounded p-1 hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
-                  title="Delete card"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete(current.id)}
+                    className="rounded p-1 hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                    title="Delete card"
+                    aria-label="Delete card"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
 
-              <h4 className="mt-4 font-editorial text-lg font-semibold leading-snug text-[var(--text-heading)]">
-                {current.front}
-              </h4>
+              <div className="mt-4 font-editorial text-lg font-semibold leading-snug text-[var(--text-heading)]">
+                <AiMarkdownMessage content={current.front} />
+              </div>
 
               {current.type === 'mcq' && current.options?.length ? (
                 <div className="mt-4 space-y-2">
@@ -206,24 +263,26 @@ export function StudyDeckModal({
                           setPickedOption(optIdx);
                           setRevealed(true);
                         }}
-                        className={`flex w-full items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${cls}`}
+                        className={`flex w-full items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${cls}`}
                       >
-                        <span className="font-mono text-xs font-semibold opacity-65">
+                        <span className="mt-0.5 font-mono text-xs font-semibold opacity-65">
                           {String.fromCharCode(65 + optIdx)}.
                         </span>
-                        <span>{opt}</span>
+                        <div className="min-w-0 flex-1">
+                          <AiMarkdownMessage content={opt} />
+                        </div>
                       </button>
                     );
                   })}
                   {revealed && current.explanation && (
-                    <p className="mt-3 rounded-lg bg-[var(--bg-secondary)] p-3 text-xs leading-relaxed text-[var(--text-primary)]">
-                      {current.explanation}
-                    </p>
+                    <div className="mt-3 rounded-lg bg-[var(--bg-secondary)] p-3 text-xs leading-relaxed text-[var(--text-primary)]">
+                      <AiMarkdownMessage content={current.explanation} />
+                    </div>
                   )}
                 </div>
               ) : revealed ? (
                 <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-4 text-sm leading-relaxed text-[var(--text-primary)]">
-                  {current.back}
+                  <AiMarkdownMessage content={current.back} />
                 </div>
               ) : (
                 <button

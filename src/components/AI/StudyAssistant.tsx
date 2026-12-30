@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookmarkPlus,
   Check,
@@ -83,6 +83,7 @@ interface StudyAssistantProps {
   noteId: string;
   context: StudyContext;
   initialSelection?: string;
+  readOnly?: boolean;
   onClose: () => void;
   onInsertIntoNote: (html: string) => Promise<void>;
   onDeckUpdated: () => void;
@@ -93,6 +94,7 @@ export function StudyAssistant({
   noteId,
   context,
   initialSelection,
+  readOnly = false,
   onClose,
   onInsertIntoNote,
   onDeckUpdated,
@@ -392,6 +394,21 @@ export function StudyAssistant({
     onDeckUpdated();
   };
 
+  const detectedCardsByMsgId = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof extractStudyCardsFromAiReply>>();
+    if (streaming) return map;
+    for (const msg of messages) {
+      if (msg.role !== 'assistant' || !msg.content) continue;
+      const cards = extractStudyCardsFromAiReply(
+        msg.content,
+        noteId,
+        context.subject,
+      );
+      if (cards.length > 0) map.set(msg.id, cards);
+    }
+    return map;
+  }, [messages, streaming, noteId, context.subject]);
+
   if (!open) return null;
 
   return (
@@ -509,10 +526,7 @@ export function StudyAssistant({
           </div>
         ) : (
           messages.map((msg) => {
-            const detectedCards =
-              msg.role === 'assistant' && !streaming
-                ? extractStudyCardsFromAiReply(msg.content, noteId, context.subject)
-                : [];
+            const detectedCards = detectedCardsByMsgId.get(msg.id) ?? [];
             const isSaved = savedDeckIds.has(msg.id);
 
             return (
@@ -589,14 +603,16 @@ export function StudyAssistant({
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => void handleInsertReply(msg.content)}
-                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--accent-strong)] cursor-pointer"
-                    >
-                      <FilePlus2 className="h-3 w-3" />
-                      Insert
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => void handleInsertReply(msg.content)}
+                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--accent-strong)] cursor-pointer"
+                      >
+                        <FilePlus2 className="h-3 w-3" />
+                        Insert
+                      </button>
+                    )}
 
                     {detectedCards.length > 0 && (
                       <button

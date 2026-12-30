@@ -15,6 +15,7 @@ import {
 } from '../db/indexedDb';
 import type { FullNote, NoteMeta } from '../types/note';
 import { syncService } from '../services/syncService';
+import { escapeHtml, sanitizeHttpUrl } from '../utils/text';
 
 // Lazily load MiniSearch so it stays completely off the initial boot bundle
 async function getSearchService() {
@@ -126,8 +127,18 @@ export function useNotes() {
         const sUrl = url.searchParams.get('url') || '';
         if (sText || sUrl) {
           const parts: string[] = [];
-          if (sText) parts.push(`<p>${sText}</p>`);
-          if (sUrl) parts.push(`<p><a href="${sUrl}">${sUrl}</a></p>`);
+          if (sText) parts.push(`<p>${escapeHtml(sText)}</p>`);
+          if (sUrl) {
+            const safeUrl = sanitizeHttpUrl(sUrl);
+            if (safeUrl) {
+              const escapedUrl = escapeHtml(safeUrl);
+              parts.push(
+                `<p><a href="${escapedUrl}" rel="noopener noreferrer nofollow" target="_blank">${escapedUrl}</a></p>`,
+              );
+            } else {
+              parts.push(`<p>${escapeHtml(sUrl)}</p>`);
+            }
+          }
           const created = await createNote({
             title: sTitle,
             content: parts.join(''),

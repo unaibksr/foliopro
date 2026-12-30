@@ -38,9 +38,11 @@ import type {
   RichTextEditorHandle,
 } from './components/Editor/RichTextEditor';
 import { DocumentMenu } from './components/Editor/DocumentMenu';
+import { NoteTagsBar } from './components/Editor/NoteTagsBar';
 import { SubjectSelector } from './components/Editor/SubjectSelector';
 import { StudentAssignmentSelector } from './components/Editor/StudentAssignmentSelector';
 import { OutlinePopover } from './components/Editor/OutlinePopover';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { RoleGateModal } from './components/Modals/RoleGateModal';
 import { SubjectGrid } from './components/Mobile/SubjectGrid';
 import { BottomNav, type MobileTab } from './components/Mobile/BottomNav';
@@ -49,7 +51,6 @@ import {
   countNotesForStudent,
   isNoteVisibleToStudent,
 } from './utils/assignments';
-import { htmlToMarkdown } from './utils/markdown';
 import { formatRelativeTime } from './utils/text';
 import { containsRtlScript } from './utils/urduNormalize';
 
@@ -107,7 +108,8 @@ export function App() {
     toggleQuoteHighlights,
   } = useAppearance();
 
-  const { customSubjects, addSubject, removeSubject } = useSubjects();
+  const { customSubjects, addSubject, removeSubject, reloadSubjects } =
+    useSubjects();
   const {
     metas,
     activeNoteId,
@@ -134,11 +136,16 @@ export function App() {
     needsRoleSelection,
     students,
     activeStudent,
+    hasTeacherPin,
     selectTeacher,
     selectStudent,
     addStudent,
     renameStudent,
     removeStudent,
+    reloadStudents,
+    setTeacherPin,
+    clearTeacherPin,
+    verifyTeacherPin,
     switchRole,
   } = useUserRole();
 
@@ -391,6 +398,7 @@ export function App() {
 
   const handleExportMarkdown = useCallback(async () => {
     if (!displayedNote) return;
+    const { htmlToMarkdown } = await import('./utils/markdown');
     const md = await htmlToMarkdown(displayedNote.content);
     const full = `# ${displayedNote.title || 'Untitled'}\n\n${md}`;
     const blob = new Blob([full], { type: 'text/markdown;charset=utf-8' });
@@ -407,6 +415,7 @@ export function App() {
 
   const handleCopyMarkdown = useCallback(async () => {
     if (!displayedNote) return;
+    const { htmlToMarkdown } = await import('./utils/markdown');
     const md = await htmlToMarkdown(displayedNote.content);
     const full = `# ${displayedNote.title || 'Untitled'}\n\n${md}`;
     await navigator.clipboard?.writeText(full);
@@ -846,43 +855,53 @@ export function App() {
                       />
                     )}
 
-                    {/* Rich Text Editor (lazy-loaded with instant static preview fallback) */}
-                    <Suspense
-                      fallback={
-                        <div
-                          className={`folio-editor opacity-90 ${
-                            fullscreen || isStudent ? 'study-lock-active select-none' : ''
-                          }`}
-                        >
-                          <div
-                            className="ProseMirror"
-                            dangerouslySetInnerHTML={{
-                              __html: displayedNote.content || '<p></p>',
-                            }}
-                          />
-                        </div>
-                      }
-                    >
-                      <RichTextEditor
-                        ref={editorRef}
-                        noteId={displayedNote.id}
-                        content={displayedNote.content}
-                        readOnly={fullscreen || isStudent}
-                        fullscreen={fullscreen}
-                        appearance={appearance}
-                        allNotes={visibleNotes}
-                        onSave={({ content, plainText }) =>
-                          void editNote(
-                            displayedNote.id,
-                            { content, plainText },
-                            { saveAutoRevision: true },
-                          )
+                    {/* Note Tags Bar */}
+                    {!fullscreen && (
+                      <NoteTagsBar
+                        tags={displayedNote.tags}
+                        readOnly={isStudent}
+                        onChange={(tags) =>
+                          void editNote(displayedNote.id, { tags })
                         }
-                        onAskAi={handleAskAi}
-                        onOpenWikiLink={handleSelectNote}
-                        onHeadingsChange={setHeadings}
                       />
-                    </Suspense>
+                    )}
+
+                    {/* Rich Text Editor (lazy-loaded with safe plain-text preview fallback) */}
+                    <ErrorBoundary compact>
+                      <Suspense
+                        fallback={
+                          <div
+                            className={`folio-editor opacity-90 ${
+                              fullscreen || isStudent ? 'study-lock-active select-none' : ''
+                            }`}
+                          >
+                            <div className="ProseMirror whitespace-pre-wrap">
+                              {displayedNote.plainText || ''}
+                            </div>
+                          </div>
+                        }
+                      >
+                        <RichTextEditor
+                          ref={editorRef}
+                          noteId={displayedNote.id}
+                          content={displayedNote.content}
+                          readOnly={fullscreen || isStudent}
+                          fullscreen={fullscreen}
+                          appearance={appearance}
+                          allNotes={visibleNotes}
+                          onSave={({ content, plainText }) =>
+                            void editNote(
+                              displayedNote.id,
+                              { content, plainText },
+                              { saveAutoRevision: true },
+                            )
+                          }
+                          onAskAi={handleAskAi}
+                          onOpenWikiLink={handleSelectNote}
+                          onHeadingsChange={setHeadings}
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
 
                     {/* Backlinks Section ("Referenced by...") */}
                     {backlinks.length > 0 && (
@@ -986,6 +1005,7 @@ export function App() {
                 <StudyAssistant
                   open={aiOpen}
                   noteId={displayedNote.id}
+                  readOnly={isStudent}
                   context={{
                     noteTitle: displayedNote.title,
                     subject: displayedNote.subject,
@@ -1077,6 +1097,11 @@ export function App() {
             role={role}
             activeStudent={activeStudent}
             students={students}
+            allowedNoteIds={isStudent ? visibleNoteIds : undefined}
+            hasTeacherPin={hasTeacherPin}
+            onSetTeacherPin={setTeacherPin}
+            onClearTeacherPin={clearTeacherPin}
+            onVerifyTeacherPin={verifyTeacherPin}
             theme={appearance.theme}
             fontFamily={appearance.fontFamily}
             fontScale={appearance.fontScale}
@@ -1114,6 +1139,8 @@ export function App() {
             }}
             onClose={() => setVaultOpen(false)}
             onVaultImported={() => {
+              reloadStudents();
+              reloadSubjects();
               void reloadNotes().then((all) => rebuildSearchIndex(all));
               void refreshDueCards();
             }}
@@ -1125,6 +1152,7 @@ export function App() {
             open={studyDeckOpen}
             activeNoteId={displayedNote?.id ?? null}
             allowedNoteIds={isStudent ? visibleNoteIds : undefined}
+            readOnly={isStudent}
             onClose={() => setStudyDeckOpen(false)}
             onCardsChanged={() => void refreshDueCards()}
           />
@@ -1174,6 +1202,8 @@ export function App() {
         open={needsRoleSelection}
         students={students}
         studentNoteCounts={studentNoteCounts}
+        hasTeacherPin={hasTeacherPin}
+        onVerifyTeacherPin={verifyTeacherPin}
         onSelectTeacher={() => {
           selectTeacher();
           showToast('Signed in as Teacher');

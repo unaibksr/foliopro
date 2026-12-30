@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Eye,
   GraduationCap,
+  Lock,
   PenLine,
   UserRound,
 } from 'lucide-react';
@@ -15,6 +16,8 @@ interface RoleGateModalProps {
   open: boolean;
   students: StudentProfile[];
   studentNoteCounts?: Record<string, number>;
+  hasTeacherPin?: boolean;
+  onVerifyTeacherPin?: (pin: string) => Promise<boolean>;
   onSelectTeacher: () => void;
   onSelectStudent: (studentId: string) => void;
 }
@@ -23,16 +26,51 @@ export function RoleGateModal({
   open,
   students,
   studentNoteCounts,
+  hasTeacherPin = false,
+  onVerifyTeacherPin,
   onSelectTeacher,
   onSelectStudent,
 }: RoleGateModalProps) {
-  const [step, setStep] = useState<'role' | 'student'>('role');
+  const [step, setStep] = useState<'role' | 'student' | 'teacher-pin'>('role');
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [checkingPin, setCheckingPin] = useState(false);
 
   useEffect(() => {
-    if (open) setStep('role');
+    if (open) {
+      setStep('role');
+      setPinInput('');
+      setPinError(null);
+      setCheckingPin(false);
+    }
   }, [open]);
 
   if (!open) return null;
+
+  const handleTeacherClick = () => {
+    if (hasTeacherPin && onVerifyTeacherPin) {
+      setPinInput('');
+      setPinError(null);
+      setStep('teacher-pin');
+      return;
+    }
+    onSelectTeacher();
+  };
+
+  const handlePinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onVerifyTeacherPin || checkingPin) return;
+    setCheckingPin(true);
+    setPinError(null);
+    const ok = await onVerifyTeacherPin(pinInput);
+    setCheckingPin(false);
+    if (!ok) {
+      setPinError('Incorrect Teacher PIN. Please try again.');
+      setPinInput('');
+      return;
+    }
+    onSelectTeacher();
+  };
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -49,7 +87,9 @@ export function RoleGateModal({
           <p className="mt-1 text-sm text-[var(--text-muted)]">
             {step === 'role'
               ? 'Who is using FolioPro today?'
-              : 'Select your name to open notes in view-only mode.'}
+              : step === 'teacher-pin'
+                ? 'Enter the Teacher PIN to unlock editing.'
+                : 'Select your name to open notes in view-only mode.'}
           </p>
         </div>
 
@@ -58,14 +98,17 @@ export function RoleGateModal({
             {/* Teacher Card */}
             <button
               type="button"
-              onClick={onSelectTeacher}
+              onClick={handleTeacherClick}
               className="group flex flex-col items-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4 text-left transition-all hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/40 cursor-pointer"
             >
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-xs transition-transform group-hover:scale-105">
                 <PenLine className="h-5 w-5" />
               </span>
-              <span className="mt-3 text-base font-semibold text-[var(--text-heading)]">
+              <span className="mt-3 flex items-center gap-1.5 text-base font-semibold text-[var(--text-heading)]">
                 I&apos;m a Teacher
+                {hasTeacherPin && (
+                  <Lock className="h-3.5 w-3.5 text-[var(--accent)]" aria-label="PIN protected" />
+                )}
               </span>
               <span className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
                 Create, edit, organize notes, and manage the student list in Settings.
@@ -89,6 +132,56 @@ export function RoleGateModal({
               </span>
             </button>
           </div>
+        ) : step === 'teacher-pin' ? (
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={() => {
+                setStep('role');
+                setPinInput('');
+                setPinError(null);
+              }}
+              className="mb-3 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)] cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </button>
+            <form
+              onSubmit={(e) => void handlePinSubmit(e)}
+              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4 space-y-3"
+            >
+              <label className="block text-xs font-medium text-[var(--text-primary)]">
+                Teacher PIN
+              </label>
+              <input
+                autoFocus
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={8}
+                value={pinInput}
+                onChange={(e) => {
+                  setPinInput(e.target.value.replace(/\D/g, ''));
+                  if (pinError) setPinError(null);
+                }}
+                placeholder="Enter 4–8 digit PIN"
+                aria-label="Teacher PIN"
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-center font-mono text-base tracking-[0.35em] text-[var(--text-heading)] outline-none focus:border-[var(--accent)]"
+              />
+              {pinError && (
+                <p className="text-center text-xs text-rose-600 dark:text-rose-400">
+                  {pinError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={checkingPin || pinInput.length < 4}
+                className="glass-btn-accent w-full rounded-full py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {checkingPin ? 'Verifying…' : 'Unlock Teacher Mode'}
+              </button>
+            </form>
+          </div>
         ) : (
           <div className="mt-5">
             <button
@@ -111,7 +204,7 @@ export function RoleGateModal({
                 </p>
                 <button
                   type="button"
-                  onClick={onSelectTeacher}
+                  onClick={handleTeacherClick}
                   className="glass-btn-accent mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer"
                 >
                   <PenLine className="h-3.5 w-3.5" />

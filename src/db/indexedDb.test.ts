@@ -185,4 +185,48 @@ describe('indexedDb split stores & reliability rules', () => {
     expect(reset?.leitnerBox).toBe(1);
     expect((await listStudyCards({ noteId: note.id })).length).toBe(1);
   });
+
+  it('syncs noteVisibility and assignedStudentIds and preserves existing values when omitted', async () => {
+    const local = await createNote({
+      title: 'Assigned Note',
+      content: '<p>Lesson</p>',
+      noteVisibility: 'selected',
+      assignedStudentIds: ['stu_8_red'],
+    });
+
+    // Omitting assignment fields preserves existing local assignment
+    await applyRemoteNoteWithConflictCheck({
+      id: local.id,
+      title: 'Assigned Note',
+      content: '<p>Lesson updated</p>',
+      folderId: null,
+      pinned: false,
+      tags: [],
+      updatedAt: local.updatedAt + 1000,
+      deleted: false,
+    });
+    const afterOmitted = await getNoteMeta(local.id);
+    expect(afterOmitted?.noteVisibility).toBe('selected');
+    expect(afterOmitted?.assignedStudentIds).toEqual(['stu_8_red']);
+
+    // Providing explicit assignment fields updates them
+    await applyRemoteNoteWithConflictCheck({
+      id: local.id,
+      title: 'Assigned Note',
+      content: '<p>Lesson reassigned</p>',
+      folderId: null,
+      noteVisibility: 'selected',
+      assignedStudentIds: ['stu_6_purple', 'stu_4_orange'],
+      pinned: false,
+      tags: [],
+      updatedAt: (afterOmitted?.updatedAt ?? local.updatedAt) + 1000,
+      deleted: false,
+    });
+    const afterExplicit = await getNoteMeta(local.id);
+    expect(afterExplicit?.noteVisibility).toBe('selected');
+    expect(afterExplicit?.assignedStudentIds).toEqual([
+      'stu_6_purple',
+      'stu_4_orange',
+    ]);
+  });
 });

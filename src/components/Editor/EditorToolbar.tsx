@@ -9,6 +9,7 @@ import {
   Italic,
   List,
   ListOrdered,
+  ListTodo,
   Redo2,
   Sigma,
   Underline,
@@ -177,6 +178,15 @@ export function EditorToolbar({
           aria-label="Numbered list"
         >
           <ListOrdered className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          className={btnCls(editor.isActive('taskList'))}
+          onClick={() => editor.chain().focus().toggleTaskList().run()}
+          title="Checklist"
+          aria-label="Checklist"
+        >
+          <ListTodo className="h-4 w-4" />
         </button>
 
         {sep}

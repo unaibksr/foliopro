@@ -13,6 +13,8 @@ import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import TaskItem from '@tiptap/extension-task-item';
+import TaskList from '@tiptap/extension-task-list';
 import { Color, FontFamily, TextStyle } from '@tiptap/extension-text-style';
 import TextAlign from '@tiptap/extension-text-align';
 import Link from '@tiptap/extension-link';
@@ -168,6 +170,8 @@ export const RichTextEditor = forwardRef<
       TableRow,
       TableHeader,
       TableCell,
+      TaskList,
+      TaskItem.configure({ nested: true }),
       TextStyle,
       Color,
       FontFamily,
@@ -568,6 +572,9 @@ export const RichTextEditor = forwardRef<
           break;
         case 'ordered':
           editor.chain().focus().toggleOrderedList().run();
+          break;
+        case 'checklist':
+          editor.chain().focus().toggleTaskList().run();
           break;
         case 'cloze':
           editor

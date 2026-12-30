@@ -149,6 +149,14 @@ export function NoteCard({
               <span>Private</span>
             </span>
           )}
+          {note.tags.slice(0, 2).map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex max-w-[90px] items-center truncate rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/70 px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--text-muted)]"
+            >
+              #{tag}
+            </span>
+          ))}
           <span className="text-[10.5px] text-[var(--text-muted)]">
             {formatRelativeTime(note.updatedAt)}
           </span>
