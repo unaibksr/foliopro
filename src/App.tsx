@@ -10,6 +10,7 @@ import {
 import {
   ArrowLeft,
   ArrowUpRight,
+  Bot,
   Check,
   Clock,
   Cloud,
