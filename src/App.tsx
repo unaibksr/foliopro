@@ -293,23 +293,37 @@ export function App() {
         e.preventDefault();
         void handleCreateNote();
       } else if (e.key === 'Escape') {
-        if (fullscreen) setFullscreen(false);
+        if (fullscreen) {
+          setFullscreen(false);
+          if (isStudent) setMobileEditorOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [fullscreen, isStudent, handleCreateNote]);
 
-  // Mobile History API back button handler (unwinds AI sheet -> fullscreen -> mobile editor)
-  const backStateRef = useRef({ aiOpen, fullscreen, mobileEditorOpen });
-  backStateRef.current = { aiOpen, fullscreen, mobileEditorOpen };
-  const backLayerDepth =
-    (mobileEditorOpen ? 1 : 0) + (fullscreen ? 1 : 0) + (aiOpen ? 1 : 0);
+  // Mobile History API back button handler
+  // Teachers: AI sheet -> fullscreen -> mobile editor
+  // Students: AI sheet -> all notes (skip non-fullscreen note view)
+  const backStateRef = useRef({ aiOpen, fullscreen, mobileEditorOpen, isStudent });
+  backStateRef.current = { aiOpen, fullscreen, mobileEditorOpen, isStudent };
+  const backLayerDepth = isStudent
+    ? (mobileEditorOpen || fullscreen ? 1 : 0) + (aiOpen ? 1 : 0)
+    : (mobileEditorOpen ? 1 : 0) + (fullscreen ? 1 : 0) + (aiOpen ? 1 : 0);
 
   useBackHandler(backLayerDepth, () => {
     if (backStateRef.current.aiOpen) {
       backStateRef.current.aiOpen = false;
       setAiOpen(false);
+    } else if (
+      backStateRef.current.isStudent &&
+      (backStateRef.current.fullscreen || backStateRef.current.mobileEditorOpen)
+    ) {
+      backStateRef.current.fullscreen = false;
+      backStateRef.current.mobileEditorOpen = false;
+      setFullscreen(false);
+      setMobileEditorOpen(false);
     } else if (backStateRef.current.fullscreen) {
       backStateRef.current.fullscreen = false;
       setFullscreen(false);
