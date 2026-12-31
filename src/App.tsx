@@ -987,8 +987,26 @@ export function App() {
                   </div>
                 </footer>
               )}
-              {/* Floating Exit Fullscreen Button scoped to editor sheet */}
-              {fullscreen && (
+              {/* Floating AI Helper Button (round robotic icon at bottom-left) */}
+              {(fullscreen || isStudent) && (
+                <button
+                  type="button"
+                  onClick={() => setAiOpen((v) => !v)}
+                  className={`no-print absolute left-5 bottom-5 z-30 h-12 w-12 items-center justify-center rounded-full shadow-md transition-all cursor-pointer ${
+                    aiOpen
+                      ? 'glass-btn-accent text-white'
+                      : 'glass-popover text-[var(--accent)] hover:scale-105 hover:bg-[var(--bg-hover)]'
+                  } ${aiOpen ? 'hidden md:inline-flex' : 'inline-flex'}`}
+                  title="AI Helper"
+                  aria-label="AI Helper"
+                  aria-pressed={aiOpen}
+                >
+                  <Bot className="h-6 w-6" strokeWidth={2} />
+                </button>
+              )}
+
+              {/* Floating Exit Fullscreen Button scoped to editor sheet (teachers only) */}
+              {fullscreen && !isStudent && (
                 <button
                   type="button"
                   onClick={() => setFullscreen(false)}
