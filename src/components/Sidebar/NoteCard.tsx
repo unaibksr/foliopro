@@ -1,9 +1,5 @@
-import { Lock, Pin, RotateCcw, Trash2, Users } from 'lucide-react';
-import type { StudentProfile } from '../../hooks/useUserRole';
+import { Pin, RotateCcw, Trash2 } from 'lucide-react';
 import type { NoteMeta } from '../../types/note';
-import { getAssignmentSummary } from '../../utils/assignments';
-import { getStudentTheme } from '../../utils/studentThemes';
-import { getSubjectColor } from '../../utils/subjects';
 import { formatRelativeTime } from '../../utils/text';
 import { containsRtlScript } from '../../utils/urduNormalize';
 
@@ -12,7 +8,6 @@ interface NoteCardProps {
   active: boolean;
   isArchiveView: boolean;
   readOnly?: boolean;
-  students?: StudentProfile[];
   onSelect: () => void;
   onTogglePin: () => void;
   onArchive: () => void;
@@ -25,7 +20,6 @@ export function NoteCard({
   active,
   isArchiveView,
   readOnly = false,
-  students = [],
   onSelect,
   onTogglePin,
   onArchive,
@@ -34,7 +28,6 @@ export function NoteCard({
 }: NoteCardProps) {
   const titleText = note.title.trim() || 'Untitled Note';
   const isRtlTitle = containsRtlScript(titleText);
-  const assignment = !readOnly ? getAssignmentSummary(note, students) : null;
 
   return (
     <div
@@ -83,80 +76,22 @@ export function NoteCard({
         </div>
       </div>
 
-      {note.snippet && (
-        <p
-          dir={containsRtlScript(note.snippet) ? 'rtl' : 'auto'}
-          className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-[var(--text-muted)]"
-        >
-          {note.snippet}
-        </p>
-      )}
+      {note.snippet && (() => {
+        const isRtlSnippet = containsRtlScript(note.snippet);
+        return (
+          <p
+            dir={isRtlSnippet ? 'rtl' : 'auto'}
+            className={`mt-1 line-clamp-2 text-[12px] text-[var(--text-muted)] ${
+              isRtlSnippet ? 'font-rtl text-right leading-[2.1]' : 'leading-relaxed'
+            }`}
+          >
+            {note.snippet}
+          </p>
+        );
+      })()}
 
       <div className="mt-2 flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {note.subject && (
-            <span
-              className="inline-flex max-w-[115px] items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10px] font-medium"
-              style={{
-                backgroundColor: `${getSubjectColor(note.subject)}1c`,
-                color: getSubjectColor(note.subject),
-              }}
-            >
-              <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: getSubjectColor(note.subject) }}
-              />
-              <span className="truncate">{note.subject}</span>
-            </span>
-          )}
-          {assignment && assignment.mode === 'selected' && (() => {
-            const singleTheme =
-              assignment.validIds.length === 1
-                ? getStudentTheme(
-                    students.find((s) => s.id === assignment.validIds[0]),
-                  )
-                : null;
-            return (
-              <span
-                className={`inline-flex max-w-[105px] items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                  singleTheme
-                    ? singleTheme.badgeClass
-                    : 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                }`}
-                title={
-                  assignment.names.length > 0
-                    ? `Assigned to: ${assignment.names.join(', ')}`
-                    : 'Assigned to no active student'
-                }
-              >
-                {singleTheme ? (
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${singleTheme.dotClass}`}
-                  />
-                ) : (
-                  <Users className="h-2.5 w-2.5 shrink-0" />
-                )}
-                <span className="truncate">{assignment.label}</span>
-              </span>
-            );
-          })()}
-          {assignment && assignment.mode === 'private' && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-secondary)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)] border border-[var(--border-subtle)]"
-              title="Teacher only (hidden from students)"
-            >
-              <Lock className="h-2.5 w-2.5 shrink-0" />
-              <span>Private</span>
-            </span>
-          )}
-          {note.tags.slice(0, 2).map((tag) => (
-            <span
-              key={tag}
-              className="inline-flex max-w-[90px] items-center truncate rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/70 px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--text-muted)]"
-            >
-              #{tag}
-            </span>
-          ))}
           <span className="text-[10.5px] text-[var(--text-muted)]">
             {formatRelativeTime(note.updatedAt)}
           </span>

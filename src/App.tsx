@@ -392,6 +392,10 @@ export function App() {
       editorRef.current?.flushSave();
       setActiveNoteId(id);
       setMobileEditorOpen(true);
+      if (isStudent) {
+        setAiOpen(false);
+        setFullscreen(true);
+      }
     },
     [isStudent, visibleNoteIds, setActiveNoteId],
   );
@@ -690,11 +694,11 @@ export function App() {
                           setAiOpen(false);
                           setFullscreen(true);
                         }}
-                        className="glass-pill inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-heading)] transition-all cursor-pointer sm:w-auto sm:px-3"
+                        className="glass-btn-accent inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full text-xs font-semibold shadow-sm transition-all hover:brightness-105 cursor-pointer sm:w-auto sm:px-3.5"
                         title="Enter fullscreen reading mode (hides all editing tools)"
                         aria-label="Fullscreen"
                       >
-                        <Maximize2 className="h-3.5 w-3.5" />
+                        <Maximize2 className="h-4 w-4 text-white" strokeWidth={2.25} />
                         <span className="hidden sm:inline">Fullscreen</span>
                       </button>
 
@@ -988,13 +992,13 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setFullscreen(false)}
-                  className={`glass-popover no-print absolute right-5 bottom-5 z-30 h-10 w-10 items-center justify-center rounded-full text-[var(--text-heading)] hover:bg-[var(--bg-hover)] transition-all cursor-pointer ${
+                  className={`glass-popover no-print absolute right-5 bottom-5 z-30 h-11 w-11 items-center justify-center rounded-full text-[var(--text-heading)] hover:bg-[var(--bg-hover)] transition-all cursor-pointer ${
                     aiOpen ? 'hidden md:inline-flex' : 'inline-flex'
                   }`}
                   title="Exit fullscreen (Esc)"
                   aria-label="Exit fullscreen"
                 >
-                  <Minimize2 className="h-4 w-4 text-[var(--accent)]" />
+                  <Minimize2 className="h-5 w-5 text-[var(--accent)]" strokeWidth={2.25} />
                 </button>
               )}
             </div>

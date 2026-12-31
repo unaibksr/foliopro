@@ -305,7 +305,6 @@ export function Sidebar({
                     active={note.id === activeNoteId}
                     isArchiveView={activeFilter === 'archive'}
                     readOnly={readOnly}
-                    students={students}
                     onSelect={() => onSelectNote(note.id)}
                     onTogglePin={() => onTogglePin(note.id, !note.pinned)}
                     onArchive={() => onArchiveNote(note.id)}
