@@ -499,6 +499,20 @@ export function App() {
         fullscreen ? 'gap-0 p-0' : 'md:gap-2.5 md:p-2.5'
       }`}
     >
+      {loading && (
+        <div className="foliopro-splash" role="status" aria-label="Loading FolioPro">
+          <div className="foliopro-splash-stage">
+            <div className="foliopro-splash-ring" aria-hidden="true" />
+            <img
+              className="foliopro-splash-logo"
+              src="/icons/icon-192.png"
+              alt="FolioPro"
+              width={96}
+              height={96}
+            />
+          </div>
+        </div>
+      )}
       {/* Desktop Sidebar (Collapsible macOS Vibrancy Glass Panel) */}
       {!fullscreen && sidebarOpen && (
         <div className="hidden h-full w-72 shrink-0 md:block lg:w-80">
@@ -666,11 +680,7 @@ export function App() {
           mobileEditorOpen ? 'flex' : 'hidden md:flex'
         }`}
       >
-        {loading ? (
-          <div className="glass-panel glass-shell-panel flex flex-1 items-center justify-center text-xs text-[var(--text-muted)] md:rounded-2xl">
-            Loading your study vault…
-          </div>
-        ) : !displayedNote ? (
+        {loading ? null : !displayedNote ? (
           <div className="glass-panel glass-shell-panel flex flex-1 flex-col items-center justify-center p-8 text-center md:rounded-2xl">
             <h2 className="font-editorial text-2xl font-bold text-[var(--text-heading)]">
               {isStudent
