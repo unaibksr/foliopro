@@ -63,15 +63,19 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #f5f3ee;
-      }
-      .dark .foliopro-splash {
         background: #000000;
+        opacity: 1;
+        transition: opacity 320ms ease-out;
+        will-change: opacity;
+      }
+      .foliopro-splash--hide {
+        opacity: 0;
+        pointer-events: none;
       }
       .foliopro-splash-stage {
         position: relative;
-        width: 118px;
-        height: 118px;
+        width: 176px;
+        height: 176px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -79,22 +83,18 @@
       .foliopro-splash-ring {
         position: absolute;
         inset: 0;
-        width: 118px;
-        height: 118px;
+        width: 176px;
+        height: 176px;
         border-radius: 9999px;
-        border: 3px solid rgba(184, 112, 29, 0.2);
-        border-top-color: #b8701d;
+        border: 3px solid rgba(223, 160, 56, 0.22);
+        border-top-color: #dfa038;
         box-sizing: border-box;
         animation: foliopro-spin 0.9s linear infinite;
       }
-      .dark .foliopro-splash-ring {
-        border-color: rgba(223, 160, 56, 0.22);
-        border-top-color: #dfa038;
-      }
       .foliopro-splash-logo {
-        width: 96px;
-        height: 96px;
-        border-radius: 22px;
+        width: 144px;
+        height: 144px;
+        border-radius: 32px;
         object-fit: cover;
         display: block;
         user-select: none;
@@ -108,18 +108,17 @@
     </style>
   </head>
   <body class="bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--text-heading)]">
-    <div id="root">
-      <div class="foliopro-splash" role="status" aria-label="Loading FolioPro">
-        <div class="foliopro-splash-stage">
-          <div class="foliopro-splash-ring" aria-hidden="true"></div>
-          <img
-            class="foliopro-splash-logo"
-            src="/icons/icon-192.png"
-            alt="FolioPro"
-            width="96"
-            height="96"
-          />
-        </div>
+    <div id="root"></div>
+    <div id="foliopro-boot-splash" class="foliopro-splash" role="status" aria-label="Loading FolioPro">
+      <div class="foliopro-splash-stage">
+        <div class="foliopro-splash-ring" aria-hidden="true"></div>
+        <img
+          class="foliopro-splash-logo"
+          src="/icons/icon-512.png"
+          alt="FolioPro"
+          width="144"
+          height="144"
+        />
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

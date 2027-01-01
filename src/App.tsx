@@ -493,26 +493,30 @@ export function App() {
 
   const isRtlTitle = displayedNote ? containsRtlScript(displayedNote.title) : false;
 
+  // Smoothly fade out the persistent pre-React boot splash once notes are ready
+  useEffect(() => {
+    if (loading) return;
+    const splash = document.getElementById('foliopro-boot-splash');
+    if (!splash) return;
+    let timerId: number | undefined;
+    const rafId = window.requestAnimationFrame(() => {
+      splash.classList.add('foliopro-splash--hide');
+      timerId = window.setTimeout(() => {
+        splash.remove();
+      }, 360);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (timerId !== undefined) window.clearTimeout(timerId);
+    };
+  }, [loading]);
+
   return (
     <div
       className={`folio-glass-backdrop wco-safe-shell flex h-dvh w-full overflow-hidden text-[var(--text-primary)] ${
         fullscreen ? 'gap-0 p-0' : 'md:gap-2.5 md:p-2.5'
       }`}
     >
-      {loading && (
-        <div className="foliopro-splash" role="status" aria-label="Loading FolioPro">
-          <div className="foliopro-splash-stage">
-            <div className="foliopro-splash-ring" aria-hidden="true" />
-            <img
-              className="foliopro-splash-logo"
-              src="/icons/icon-192.png"
-              alt="FolioPro"
-              width={96}
-              height={96}
-            />
-          </div>
-        </div>
-      )}
       {/* Desktop Sidebar (Collapsible macOS Vibrancy Glass Panel) */}
       {!fullscreen && sidebarOpen && (
         <div className="hidden h-full w-72 shrink-0 md:block lg:w-80">
