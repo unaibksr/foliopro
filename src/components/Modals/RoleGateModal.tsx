@@ -94,14 +94,14 @@ export function RoleGateModal({
         </div>
 
         {step === 'role' ? (
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div key="step-role" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {/* Teacher Card */}
             <button
               type="button"
               onClick={handleTeacherClick}
-              className="group flex flex-col items-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4 text-left transition-all hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/40 cursor-pointer"
+              className="group flex flex-col items-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4 text-left hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/40 cursor-pointer"
             >
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-xs transition-transform group-hover:scale-105">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-xs">
                 <PenLine className="h-5 w-5" />
               </span>
               <span className="mt-3 flex items-center gap-1.5 text-base font-semibold text-[var(--text-heading)]">
@@ -119,9 +119,9 @@ export function RoleGateModal({
             <button
               type="button"
               onClick={() => setStep('student')}
-              className="group flex flex-col items-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4 text-left transition-all hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/40 cursor-pointer"
+              className="group flex flex-col items-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4 text-left hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/40 cursor-pointer"
             >
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-secondary)] text-[var(--accent-strong)] border border-[var(--border-subtle)] transition-transform group-hover:scale-105">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-secondary)] text-[var(--accent-strong)] border border-[var(--border-subtle)]">
                 <GraduationCap className="h-5 w-5" />
               </span>
               <span className="mt-3 text-base font-semibold text-[var(--text-heading)]">
@@ -133,7 +133,7 @@ export function RoleGateModal({
             </button>
           </div>
         ) : step === 'teacher-pin' ? (
-          <div className="mt-5">
+          <div key="step-teacher-pin" className="mt-5">
             <button
               type="button"
               onClick={() => {
@@ -183,7 +183,7 @@ export function RoleGateModal({
             </form>
           </div>
         ) : (
-          <div className="mt-5">
+          <div key="step-student" className="mt-5">
             <button
               type="button"
               onClick={() => setStep('role')}
