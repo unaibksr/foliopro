@@ -84,6 +84,8 @@ interface StudyAssistantProps {
   context: StudyContext;
   initialSelection?: string;
   readOnly?: boolean;
+  autoPrompt?: { id: number; text: string } | null;
+  onAutoPromptConsumed?: () => void;
   onClose: () => void;
   onInsertIntoNote: (html: string) => Promise<void>;
   onDeckUpdated: () => void;
@@ -95,11 +97,14 @@ export function StudyAssistant({
   context,
   initialSelection,
   readOnly = false,
+  autoPrompt,
+  onAutoPromptConsumed,
   onClose,
   onInsertIntoNote,
   onDeckUpdated,
 }: StudyAssistantProps) {
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
+  const [loadedNoteId, setLoadedNoteId] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,6 +122,7 @@ export function StudyAssistant({
   const speechRecRef = useRef<SpeechRecognitionLike | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const lastAutoPromptIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     setSelectionChip(initialSelection || '');
@@ -126,8 +132,12 @@ export function StudyAssistant({
   useEffect(() => {
     if (!noteId) return;
     let active = true;
+    setLoadedNoteId(null);
     void getAiChat(noteId).then((loaded) => {
-      if (active) setMessages(loaded);
+      if (active) {
+        setMessages(loaded);
+        setLoadedNoteId(noteId);
+      }
     });
     return () => {
       active = false;
@@ -259,6 +269,25 @@ export function StudyAssistant({
     },
     [streaming, messages, selectionChip, context, noteId],
   );
+
+  // Auto-send voice query once this note's chat history is loaded
+  useEffect(() => {
+    if (!open || !autoPrompt || !autoPrompt.text.trim()) return;
+    if (loadedNoteId !== noteId || streaming) return;
+    if (lastAutoPromptIdRef.current === autoPrompt.id) return;
+    lastAutoPromptIdRef.current = autoPrompt.id;
+    onAutoPromptConsumed?.();
+    void sendPrompt(autoPrompt.text, messages);
+  }, [
+    open,
+    autoPrompt,
+    loadedNoteId,
+    noteId,
+    streaming,
+    messages,
+    sendPrompt,
+    onAutoPromptConsumed,
+  ]);
 
   const handleRegenerate = () => {
     const lastUserIdx = [...messages]

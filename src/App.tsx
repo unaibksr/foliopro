@@ -18,11 +18,14 @@ import {
   Eye,
   GitCompare,
   GraduationCap,
+  Loader2,
   Maximize2,
+  Mic,
   Minimize2,
   PanelLeftOpen,
   Plus,
   Sparkles,
+  Square,
   X,
 } from 'lucide-react';
 import { listStudyCards, removeStudentFromAllNotes } from './db/indexedDb';
@@ -33,6 +36,7 @@ import { useSubjects } from './hooks/useSubjects';
 import { useSync } from './hooks/useSync';
 import { useBackHandler } from './hooks/useBackHandler';
 import { useUserRole } from './hooks/useUserRole';
+import { useVoiceCapture } from './hooks/useVoiceCapture';
 import { Sidebar, type SidebarFilter } from './components/Sidebar/Sidebar';
 import type {
   HeadingItem,
@@ -180,6 +184,10 @@ export function App() {
   );
   const [dueCardsCount, setDueCardsCount] = useState(0);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [pendingVoicePrompt, setPendingVoicePrompt] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
 
   const editorRef = useRef<RichTextEditorHandle | null>(null);
 
@@ -189,6 +197,20 @@ export function App() {
       setToastMsg((prev) => (prev === msg ? null : prev));
     }, 2400);
   }, []);
+
+  const {
+    recording: voiceRecording,
+    transcribing: voiceTranscribing,
+    toggleRecording: toggleVoiceAsk,
+  } = useVoiceCapture({
+    onTranscript: (text) => {
+      setPendingVoicePrompt({ id: Date.now(), text });
+      setAiOpen(true);
+    },
+    onError: (msg) => {
+      showToast(msg);
+    },
+  });
 
   // Strict note visibility: students only see notes explicitly assigned to them
   const visibleNotes = useMemo(() => {
@@ -1020,6 +1042,45 @@ export function App() {
                 </button>
               )}
 
+              {/* Floating Voice-Ask Mic Button (bottom-right) */}
+              {(fullscreen || isStudent) && (
+                <button
+                  type="button"
+                  onClick={() => void toggleVoiceAsk()}
+                  disabled={voiceTranscribing}
+                  className={`no-print absolute bottom-5 z-30 h-12 w-12 items-center justify-center rounded-full shadow-md transition-all cursor-pointer disabled:opacity-75 ${
+                    isStudent ? 'right-5' : 'right-[4.5rem]'
+                  } ${
+                    voiceRecording
+                      ? 'bg-rose-500 text-white animate-pulse'
+                      : 'glass-popover text-[var(--accent)] hover:scale-105 hover:bg-[var(--bg-hover)]'
+                  } ${aiOpen ? 'hidden md:inline-flex' : 'inline-flex'}`}
+                  title={
+                    voiceTranscribing
+                      ? 'Transcribing your question…'
+                      : voiceRecording
+                        ? 'Stop recording and ask AI'
+                        : 'Speak a question to AI'
+                  }
+                  aria-label={
+                    voiceTranscribing
+                      ? 'Transcribing your question'
+                      : voiceRecording
+                        ? 'Stop recording and ask AI'
+                        : 'Speak a question to AI'
+                  }
+                  aria-pressed={voiceRecording}
+                >
+                  {voiceTranscribing ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : voiceRecording ? (
+                    <Square className="h-4 w-4 fill-current" />
+                  ) : (
+                    <Mic className="h-5 w-5" strokeWidth={2.1} />
+                  )}
+                </button>
+              )}
+
               {/* Floating Exit Fullscreen Button scoped to editor sheet (teachers only) */}
               {fullscreen && !isStudent && (
                 <button
@@ -1043,6 +1104,8 @@ export function App() {
                   open={aiOpen}
                   noteId={displayedNote.id}
                   readOnly={isStudent}
+                  autoPrompt={pendingVoicePrompt}
+                  onAutoPromptConsumed={() => setPendingVoicePrompt(null)}
                   context={{
                     noteTitle: displayedNote.title,
                     subject: displayedNote.subject,
