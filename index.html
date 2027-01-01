@@ -65,44 +65,33 @@
         justify-content: center;
         background: #000000;
         opacity: 1;
-        transition: opacity 320ms ease-out;
+        transition: opacity 280ms ease-out;
         will-change: opacity;
       }
       .foliopro-splash--hide {
         opacity: 0;
         pointer-events: none;
       }
-      .foliopro-splash-stage {
-        position: relative;
-        width: 176px;
-        height: 176px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
       .foliopro-splash-ring {
-        position: absolute;
-        inset: 0;
-        width: 176px;
-        height: 176px;
+        width: 36px;
+        height: 36px;
         border-radius: 9999px;
-        border: 3px solid rgba(223, 160, 56, 0.22);
+        border: 3px solid rgba(223, 160, 56, 0.2);
         border-top-color: #dfa038;
         box-sizing: border-box;
-        animation: foliopro-spin 0.9s linear infinite;
-      }
-      .foliopro-splash-logo {
-        width: 144px;
-        height: 144px;
-        border-radius: 32px;
-        object-fit: cover;
-        display: block;
-        user-select: none;
-        -webkit-user-drag: none;
+        opacity: 0;
+        animation:
+          foliopro-spin 0.85s linear infinite,
+          foliopro-ring-in 220ms ease-out 200ms forwards;
       }
       @keyframes foliopro-spin {
         to {
           transform: rotate(360deg);
+        }
+      }
+      @keyframes foliopro-ring-in {
+        to {
+          opacity: 1;
         }
       }
     </style>
@@ -110,16 +99,7 @@
   <body class="bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--text-heading)]">
     <div id="root"></div>
     <div id="foliopro-boot-splash" class="foliopro-splash" role="status" aria-label="Loading FolioPro">
-      <div class="foliopro-splash-stage">
-        <div class="foliopro-splash-ring" aria-hidden="true"></div>
-        <img
-          class="foliopro-splash-logo"
-          src="/icons/icon-512.png"
-          alt="FolioPro"
-          width="144"
-          height="144"
-        />
-      </div>
+      <div class="foliopro-splash-ring" aria-hidden="true"></div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
