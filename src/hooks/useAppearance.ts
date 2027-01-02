@@ -22,11 +22,6 @@ function readInitialPreferences(): AppearancePreferences {
     const savedTheme = localStorage.getItem(THEME_KEY);
     if (savedTheme === 'dark' || savedTheme === 'light') {
       theme = savedTheme;
-    } else if (
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-color-scheme: dark)').matches
-    ) {
-      theme = 'dark';
     }
 
     const savedScale = parseFloat(localStorage.getItem(FONT_SCALE_KEY) ?? '');
@@ -75,7 +70,7 @@ export function useAppearance() {
 
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', prefs.theme === 'dark' ? '#000000' : '#FAF8F4');
+      meta.setAttribute('content', prefs.theme === 'dark' ? '#0a2d4a' : '#f3f6f9');
     }
 
     root.style.fontSize = `${prefs.fontScale}px`;

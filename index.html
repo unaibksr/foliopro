@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#FAF8F4" />
+    <meta name="theme-color" content="#f3f6f9" />
     <meta
       name="description"
       content="FolioPro — Offline-first minimalist rich-text and active-recall study notes PWA."
@@ -32,9 +32,7 @@
       (function () {
         try {
           var theme = localStorage.getItem('foliopro-theme');
-          var isDark =
-            theme === 'dark' ||
-            (!theme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var isDark = theme === 'dark';
           var root = document.documentElement;
           if (isDark) {
             root.classList.add('dark');
@@ -43,7 +41,7 @@
           }
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) {
-            meta.setAttribute('content', isDark ? '#000000' : '#FAF8F4');
+            meta.setAttribute('content', isDark ? '#0a2d4a' : '#f3f6f9');
           }
           var scale = localStorage.getItem('foliopro-font-scale');
           if (scale) {
