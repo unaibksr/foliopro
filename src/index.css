@@ -34,14 +34,14 @@
   --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-rtl: "Noto Nastaliq Urdu", "Noto Naskh Arabic", serif;
 
-  /* Study Highlight Theme tokens (opt-in) */
-  --prose-h1: #0a2d49;
+  /* Study Highlight Theme tokens (opt-in — distinct high-contrast hues) */
+  --prose-h1: #b91c1c;
   --prose-h2: #1d4ed8;
-  --prose-h3: #0f766e;
-  --prose-bold: #0f3f66;
-  --prose-italic: #3b5998;
-  --prose-quote-bg: rgba(10, 45, 73, 0.065);
-  --prose-quote-border: #1b527d;
+  --prose-h3: #047857;
+  --prose-bold: #b45309;
+  --prose-italic: #7c3aed;
+  --prose-quote-bg: rgba(14, 116, 144, 0.08);
+  --prose-quote-border: #0e7490;
 }
 
 .dark {
@@ -66,13 +66,13 @@
   --shadow-glass: 0 14px 40px -12px rgba(2, 12, 22, 0.8), 0 1px 2px rgba(2, 12, 22, 0.5);
   --shadow-elevated: 0 28px 70px -14px rgba(2, 12, 22, 0.88), 0 0 0 1px rgba(155, 167, 175, 0.16);
 
-  --prose-h1: #8bc4f0;
+  --prose-h1: #fb7185;
   --prose-h2: #60a5fa;
-  --prose-h3: #5eead4;
-  --prose-bold: #bae0fd;
-  --prose-italic: #93c5fd;
-  --prose-quote-bg: rgba(79, 154, 212, 0.11);
-  --prose-quote-border: #4f9ad4;
+  --prose-h3: #34d399;
+  --prose-bold: #fbbf24;
+  --prose-italic: #c084fc;
+  --prose-quote-bg: rgba(34, 211, 238, 0.1);
+  --prose-quote-border: #22d3ee;
 }
 
 html,
@@ -427,10 +427,15 @@ body,
 }
 
 .folio-editor .ProseMirror a {
-  color: var(--accent-strong);
+  color: #1d4ed8;
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: var(--accent-soft);
+  text-decoration-color: rgba(29, 78, 216, 0.35);
+}
+
+.dark .folio-editor .ProseMirror a {
+  color: #60a5fa;
+  text-decoration-color: rgba(96, 165, 250, 0.4);
 }
 
 .folio-editor .ProseMirror blockquote {
