@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'FolioPro',
         description:
           'Offline-first minimalist rich-text and active-recall study notes PWA with Markdown/LaTeX, Urdu/Arabic RTL typography, spaced repetition, and AI study assistant.',
-        theme_color: '#f6f4f0',
-        background_color: '#f6f4f0',
+        theme_color: '#0a2d4a',
+        background_color: '#0a2d4a',
         display: 'standalone',
         display_override: ['window-controls-overlay', 'standalone'],
         orientation: 'any',
