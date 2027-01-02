@@ -879,7 +879,13 @@ export function App() {
               {/* Scrollable Note Surface + Optional Fullscreen Outline Rail */}
               <div className="flex min-h-0 flex-1 overflow-hidden">
                 <div className="min-h-0 flex-1 overflow-y-auto">
-                  <div className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-10">
+                  <div
+                    className={`mx-auto w-full max-w-3xl px-5 sm:px-10 ${
+                      fullscreen
+                        ? 'pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+                        : 'py-6'
+                    }`}
+                  >
                     {/* Note Title (h1 in read-only modes so mobile OS never shows Copy/Select All) */}
                     {fullscreen || isStudent ? (
                       <h1
